@@ -11,32 +11,34 @@ subroutine mpi_halo_exchange_j(f,nl)
    use cudafor
 #endif
    use mod_dimensions, only : nx, ny, nz
+#ifdef MPI
    use m_wtime
    use m_mpi_decomp_init, only : north, south, mpi_nprocs, mpi_rank
+#endif
    implicit none
    integer, intent(in) :: nl
    real :: f(nl,0:nx+1,0:ny+1,0:nz+1)
 #ifdef _CUDA
    attributes(device) :: f
+#ifdef MPI
    type(dim3) :: B, G
    integer :: istat2
+#endif
 #endif
 #ifdef MPI
    integer :: ierr, req(4)
    integer :: count_i, mpi_rtype
    integer :: plane_elems
 #endif
+#ifdef MPI
    integer, parameter :: icpu=25
+
+   ! Serial/single-rank boundary conditions are handled by boundarycond.
+   if (mpi_nprocs == 1) return
+
    call cpustart()
 
 !   call mpi_halo_buffers_alloc(nl)
-! Everything is handled in the boundarycond routine for serial code
-#ifdef MPI
-   if (mpi_nprocs == 1) return
-#endif
-#ifndef MPI
-   return
-#endif
 
    !print *,'mpi: ', mpi_rank, south, north, mpi_nprocs, MPI_PROC_NULL
 
@@ -115,6 +117,7 @@ subroutine mpi_halo_exchange_j(f,nl)
 #endif
 
    call cpufinish(icpu)
+#endif
 
 end subroutine
 end module

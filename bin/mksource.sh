@@ -1,37 +1,19 @@
-#!/bin/bash
-ls *.F90 2>/dev/null |\
-awk  '{
-    CC[NR]=$1
+#!/usr/bin/env bash
+# Emit Makefile source lists, preserving existing variable names.
+set -euo pipefail
+shopt -s nullglob
+emit_list() {
+    local variable=$1; shift
+    local -a files=("$@")
+    ((${#files[@]})) || return 0
+    mapfile -t files < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort -u)
+    printf '%s = \\\n' "$variable"
+    local i
+    for ((i=0; i<${#files[@]}; i++)); do
+        if ((i+1 < ${#files[@]})); then printf '\t%s \\\n' "${files[i]}";
+        else printf '\t%s\n\n' "${files[i]}"; fi
+    done
 }
-END { 
-    if (NR>0) {
-       printf("F90SOURCE = \\\n")
-       for (i = 1; i < NR; i++) printf("\t%s\\\n", CC[i])
-       printf("\t%s\n\n", CC[NR])
-    }
-}'
-
-ls *.F 2>/dev/null |\
-awk  '{
-    CC[NR]=$1
-}
-END { 
-    if (NR>0) {
-       printf("F77SOURCE = \\\n")
-       for (i = 1; i < NR; i++) printf("\t%s\\\n", CC[i])
-       printf("\t%s\n\n", CC[NR])
-    }
-}'
-
-ls *.H  2>/dev/null |\
-awk  '{
-    CC[NR]=$1
-}
-END { 
-    if (NR > 0) {
-       printf("INCSOURCE = \\\n")
-       for (i = 1; i < NR; i++) printf("\t%s\\\n", CC[i])
-       printf("\t%s\n\n", CC[NR])
-    }
-}'
-
+emit_list F90SOURCE *.F90 *.f90
+emit_list F77SOURCE *.F *.f
+emit_list INCSOURCE *.H

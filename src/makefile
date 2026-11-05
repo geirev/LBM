@@ -1,3 +1,57 @@
+# ============================================================
+# Default action: show build options unless CASE is specified.
+# Explicit targets (e.g. clean, depend, tags) still work.
+# ============================================================
+ifeq ($(filter command line,$(origin CASE)),command line)
+.DEFAULT_GOAL := all
+else
+.DEFAULT_GOAL := help
+endif
+
+.PHONY: help
+help:
+	@echo ""
+	@echo "LBM compilation options"
+	@echo "=================================================="
+	@echo "Usage: make -j8 CASE=<number> [OPTION=1 ...]"
+	@echo ""
+	@echo "Available simulation cases (read from mod_dimensions.F90):"
+	@awk -f ../bin/list_cases.awk $(SRC_DIR)/mod_dimensions.F90
+	@echo ""
+	@echo "Build options (defined in this Makefile):"
+	@echo "  CASE=N               Select simulation case (default in source: 12, City2)"
+	@echo "  CUDA=1               Enable NVIDIA CUDA Fortran compilation"
+	@echo "  GPU_ARCH=ccnative    Detect GPU architecture (default when CUDA enabled)"
+	@echo "  GPU_ARCH=cc80        Compile for NVIDIA A100"
+	@echo "  GPU_ARCH=cc120       Compile for NVIDIA RTX 5090"
+	@echo "  GPU_ARCH=cc80,cc120  Compile for both architectures"
+	@echo "  MPI=1                Enable MPI (mpif90 and -DMPI)"
+	@echo "  MP=1                 Enable OpenMP"
+	@echo "  DP=1                 Enable double precision"
+	@echo "  GFORTRAN=1           Use gfortran instead of nvfortran"
+	@echo "  D3Q19=1              Define D3Q19 (otherwise lattice selected by source)"
+	@echo "  NETCDF=1             Enable NetCDF (-DNETCDF and library linkage)"
+	@echo "  NCFDIR=PATH          NetCDF installation prefix (default: HOME)"
+	@echo "  BINDIR=PATH          Installation directory (default: HOME/bin)"
+	@echo ""
+	@echo "Examples:"
+	@echo "  make -j8 CASE=12 CUDA=1"
+	@echo "  make -j8 CASE=2 MPI=1 CUDA=1 GPU_ARCH=cc80"
+	@echo "  make -j8 CASE=9 CUDA=1 GPU_ARCH=cc120 DP=1"
+	@echo "  make help             Show this help"
+	@echo "  make clean            Remove compiled files"
+	@echo ""
+
+# Do not regenerate included makefiles when only displaying help.
+# Otherwise GNU Make can rebuild source.files/depends.file before help runs.
+ifeq ($(strip $(MAKECMDGOALS)),help)
+SKIP_AUTO_INCLUDES := 1
+else ifeq ($(strip $(MAKECMDGOALS)),)
+ifneq ($(filter command line,$(origin CASE)),command line)
+SKIP_AUTO_INCLUDES := 1
+endif
+endif
+
 SRC_DIR := ../src
 BUILD   := ../build
 VPATH   := $(SRC_DIR):$(BUILD)
@@ -29,7 +83,18 @@ F90 = mpif90
 F77 = mpif90
 endif
 
+##################################################################
+# Determine CASE to compile
+CASE ?= 12
 
+
+##################################################################
+# Detect NVIDIA GPU compute capability
+# make -j8                         # Native GPU
+# make -j8 GPU_ARCH=cc80           # A100
+# make -j8 GPU_ARCH=cc120          # RTX 5090
+# make -j8 GPU_ARCH=cc80,cc120     # Both architectures
+GPU_ARCH ?= ccnative
 
 ##################################################################
 # 1. AUTOMATIC DETECTION of system and architecture
@@ -72,7 +137,7 @@ else
     ifdef CUDA
         FFLAGS = -c -O2 -g -lineinfo -Mpreprocess -Mcache_align -Mlfs -mcmodel=medium \
                  -Mlarge_arrays -Mfma -traceback -Ktrap=divz,inv,ovf \
-                 -gpu=lineinfo -gpu=cc120,unroll,ptxinfo -Minfo=accel -cuda
+                 -gpu=lineinfo -gpu=$(GPU_ARCH),unroll,ptxinfo -Minfo=accel -cuda
     else
         FFLAGS = -c -Ofast -Mpreprocess -Mcache_align -Mlfs -mcmodel=medium -Mlarge_arrays -Mfma -fast
     endif
@@ -112,11 +177,12 @@ FFLAGS+= -DNETCDF
 FFLAGS+= -I$(NCFDIR)/include
 endif
 
+FFLAGS += -DCASE=$(CASE)
 
 ################################# LINKFLAGS
 LINKFLAGS =
 ifdef CUDA
-LINKFLAGS+= -cuda -mcmodel=medium -Mlarge_arrays -gpu=cc120
+LINKFLAGS+= -cuda -mcmodel=medium -Mlarge_arrays -gpu=$(GPU_ARCH)
 endif
 
 ifdef MP
@@ -164,8 +230,10 @@ endif
 	cd $(BUILD) ; gcc -c ../src/$*.c
 
 
+ifeq ($(SKIP_AUTO_INCLUDES),)
 -include $(SRC_FILE)
 -include target.mk
+endif
 
 INCFILES =$(INCSOURCE:.H=.h)
 F90FILES =$(F90SOURCE:.F90=.f90)
@@ -195,37 +263,18 @@ timer.o: timer.c
 	gcc -c ../src/timer.c -o ./$(BUILD)/timer.o
 
 ################################# Automatic dependency generation
-# Always regenerate these before any other target
 $(SRC_FILE): $(wildcard $(SRC_DIR)/*.F90) $(wildcard $(SRC_DIR)/*.F)
 	@echo ">>> Updating source.files"
-	../bin/mksource.sh  > $@
-	sed -i.bak '/ cudafor/d' $@  && rm $@.bak
-	sed -i.bak '/ mpi.o/d' $@ && rm $@.bak
-	sed -i.bak '/netcdf.o/d' $@ && rm $@.bak
-ifndef MPI
-	sed -i.bak '/mpi/d' $@ && rm $@.bak
-endif
+	../bin/mksource.sh > $@
 
-$(DEP_FILE): $(SRC_FILE)
+$(DEP_FILE): $(SRC_FILE) $(wildcard $(SRC_DIR)/*.F90) $(wildcard $(SRC_DIR)/*.F)
 	@echo ">>> Checking dependencies..."
-	@if [ -f $@ ]; then cp $@ $@.old; fi
-	../bin/mkdepend.pl | sort -u > $@
-	sed -i.bak '/ cudafor/d;/ mpi.o/d' $@ && rm $@.bak
-	sed -i.bak '/netcdf.o/d' $@ && rm $@.bak
-ifndef MPI
-	sed -i.bak '/mpi/d' $@ && rm $@.bak
-endif
-	@if [ -f $@.old ]; then \
-		if ! cmp -s $@ $@.old; then \
-			echo ">>> Dependencies updated — please rerun make."; \
-			rm -f $@.old; \
-			false; \
-		else \
-			rm -f $@.old; \
-		fi; \
+	@../bin/mkdepend.pl | sort -u > $@.tmp
+	@if ! cmp -s $@.tmp $@; then \
+	    mv $@.tmp $@; \
+	    echo ">>> Dependencies updated"; \
 	else \
-		echo ">>> First-time dependency generation — please rerun make."; \
-		false; \
+	    rm -f $@.tmp; \
 	fi
 
 stop-deps:
@@ -237,4 +286,6 @@ touch:
 tags: source.files
 	../bin/tags.sh
 
+ifeq ($(SKIP_AUTO_INCLUDES),)
 -include $(DEP_FILE)
+endif

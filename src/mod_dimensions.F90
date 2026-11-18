@@ -39,7 +39,7 @@ module mod_dimensions
    integer, parameter :: ntracer=0
 #elif CASE == 8
    ! Windfarm big, D=32
-   integer, parameter :: nx=928, ny=120, ntiles=1, nz=121
+   integer, parameter :: nx=928, ny=200, ntiles=1, nz=121
    integer, parameter :: ntracer=0
 #elif CASE == 9
    ! Turbine smearing test

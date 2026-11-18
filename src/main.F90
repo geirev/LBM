@@ -52,7 +52,6 @@ program LatticeBoltzmann
    use m_sponge_tau
    use m_tecfld
    use m_inflow
-   use m_vreman
    use m_wtime
    use m_wall_forcing
    use mod_D3Q27setup

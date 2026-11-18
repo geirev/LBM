@@ -5,7 +5,7 @@ m_advection_kernel.o: makefile mod_dimensions.o
 m_advection.o: m_advection_kernel.o m_readinfile.o m_wtime.o makefile mod_dimensions.o
 m_advection_predictor_kernel.o: makefile mod_dimensions.o
 m_advection_predictor.o: m_advection_predictor_kernel.o m_readinfile.o m_wtime.o makefile mod_dimensions.o
-main.o: m_abl_initialize.o m_advection.o m_advection_corrector.o m_advection_predictor.o m_airfoil.o m_atmospheric_grid.o m_averaging_full.o m_boundary_mass_monitor.o m_boundarycond.o m_boundarycond_pottemp.o m_boundarycond_tracer.o m_buoyancy_forcing.o m_compute_f.o m_compute_fneq.o m_cube.o m_cylinder.o m_diag.o m_drift.o m_dump_elevation.o m_fequil3.o m_fillghosts.o m_forcings_apply.o m_gpu_meminfo.o m_heatflux.o m_inflow.o m_inflow_turbulence_forcing.o m_inflow_turbulence_init.o m_inflow_turbulence_update.o m_inipert.o m_macrovars.o m_mechanical_ablvisc.o m_mpi_decomp_finalize.o m_mpi_decomp_init.o m_mpi_halo_buffers.o m_mpi_halo_exchange_j.o m_postcoll.o m_predicted_measurements.o m_printdefines.o m_readinfile.o m_readrestart.o m_regularization.o m_rhotest.o m_save_uvw.o m_saverestart.o m_seedmanagement.o m_solid_objects_init.o m_solids.o m_sphere.o m_sponge_tau.o m_tecfld.o m_testing.o m_turbine_forcing.o m_turbine_initialize.o m_vreman.o m_wall_forcing.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o mod_shapiro.o mod_turbine_def.o mod_turbines.o
+main.o: m_abl_initialize.o m_advection.o m_advection_corrector.o m_advection_predictor.o m_airfoil.o m_atmospheric_grid.o m_averaging_full.o m_boundary_mass_monitor.o m_boundarycond.o m_boundarycond_pottemp.o m_boundarycond_tracer.o m_buoyancy_forcing.o m_compute_f.o m_compute_fneq.o m_cube.o m_cylinder.o m_diag.o m_drift.o m_dump_elevation.o m_fequil3.o m_fillghosts.o m_forcings_apply.o m_gpu_meminfo.o m_heatflux.o m_inflow.o m_inflow_turbulence_forcing.o m_inflow_turbulence_init.o m_inflow_turbulence_update.o m_inipert.o m_macrovars.o m_mechanical_ablvisc.o m_mpi_decomp_finalize.o m_mpi_decomp_init.o m_mpi_halo_buffers.o m_mpi_halo_exchange_j.o m_postcoll.o m_predicted_measurements.o m_printdefines.o m_readinfile.o m_readrestart.o m_regularization.o m_rhotest.o m_save_uvw.o m_saverestart.o m_seedmanagement.o m_solid_objects_init.o m_solids.o m_sphere.o m_sponge_tau.o m_tecfld.o m_testing.o m_turbine_forcing.o m_turbine_initialize.o m_wall_forcing.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o mod_shapiro.o mod_turbine_def.o mod_turbines.o
 m_airfoil.o: makefile mod_dimensions.o
 m_atmospheric_grid.o: makefile
 m_averaging_full_kernelfin.o: makefile mod_dimensions.o
@@ -133,8 +133,6 @@ m_turbine_smearing_correction_gpu.o: m_liftdrag.o makefile
 m_turbine_smearing_correction.o: m_liftdrag.o makefile
 m_turbine_smearing_forces.o: m_liftdrag.o m_readinfile.o m_turbine_blade_diagnostics.o m_turbine_compute_bladeforce.o m_turbine_rotor_basis.o m_turbine_smearing_correction.o m_turbine_smearing_correction_gpu.o makefile mod_turbine_def.o mod_turbines.o
 m_turbine_yaw_controller.o: makefile mod_turbines.o
-m_vreman_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
-m_vreman.o: m_readinfile.o m_vreman_kernel.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o
 m_wall_forcing_kernel.o: makefile mod_dimensions.o
 m_wall_forcing.o: m_readinfile.o m_wall_forcing_kernel.o m_wtime.o makefile mod_dimensions.o
 m_wtime.o: m_readinfile.o makefile

@@ -225,8 +225,6 @@ m_turbine_smearing_correction_gpu	m_turbine_smearing_correction_gpu.F90	4;"	m
 m_turbine_smearing_forces	m_turbine_smearing_forces.F90	1;"	m
 m_turbine_yaw_controller	m_turbine_yaw_controller.F90	1;"	m
 m_turbines_bounding_box	m_turbines_bounding_box.F90	1;"	m
-m_vreman	m_vreman.F90	1;"	m
-m_vreman_kernel	m_vreman_kernel.F90	1;"	m
 m_wall_forcing	m_wall_forcing.F90	1;"	m
 m_wall_forcing_kernel	m_wall_forcing_kernel.F90	1;"	m
 m_wtime	m_wtime.F90	1;"	m
@@ -343,8 +341,6 @@ turbine_trilinear	m_turbine_interpolate_velocity.F90	113;"	f
 turbine_yaw_controller	m_turbine_yaw_controller.F90	15;"	s
 turbines	mod_turbines.F90	1;"	a
 turbines_bounding_box	m_turbines_bounding_box.F90	3;"	s
-vreman	m_vreman.F90	5;"	s
-vreman_kernel	m_vreman_kernel.F90	4;"	s
 wall_forcing	m_wall_forcing.F90	4;"	s
 wall_forcing_kernel	m_wall_forcing_kernel.F90	5;"	s
 wrap_180_controller	m_turbine_controller.F90	815;"	f

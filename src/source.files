@@ -127,8 +127,6 @@ F90SOURCE = \
 	m_turbine_smearing_forces.F90 \
 	m_turbine_yaw_controller.F90 \
 	m_turbines_bounding_box.F90 \
-	m_vreman.F90 \
-	m_vreman_kernel.F90 \
 	m_wall_forcing.F90 \
 	m_wall_forcing_kernel.F90 \
 	m_wtime.F90 \

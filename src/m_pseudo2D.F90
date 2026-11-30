@@ -58,11 +58,12 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
    else
       lm=.true.   ! default is true
    endif
-   
 
-   print *,'pseudo2D: nx,ny,n1,n2 = ',nx,ny,n1,n2
-   print *,'pseudo2D: rx,ry       = ',rx,ry
-   print *,'pseudo2D: dx,dy       = ',dx,dy
+   if (verbose) then
+      print *,'pseudo2D: nx,ny,n1,n2 = ',nx,ny,n1,n2
+      print *,'pseudo2D: rx,ry       = ',rx,ry
+      print *,'pseudo2D: dx,dy       = ',dx,dy
+   endif
 
    pi2=2.0*pi
    deltak=pi2**2/(real(n1*n2)*dx*dy)

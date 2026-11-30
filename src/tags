@@ -46,14 +46,15 @@ buoyancy_forcing_kernel	m_buoyancy_forcing_kernel.F90	4;"	s
 city	m_city.F90	3;"	s
 city2	m_city2.F90	3;"	s
 city3	m_city3.F90	3;"	s
+clock_ticks	m_wtime.F90	116;"	f
 compute_f	m_compute_f.F90	4;"	s
 compute_f_kernel	m_compute_f_kernel.F90	4;"	s
 compute_fneq	m_compute_fneq.F90	4;"	s
 compute_fneq_kernel	m_compute_fneq_kernel.F90	4;"	s
 count_substring	m_string.F90	67;"	s
-cpufinish	m_wtime.F90	23;"	s
-cpuprint	m_wtime.F90	45;"	s
-cpustart	m_wtime.F90	16;"	s
+cpufinish	m_wtime.F90	28;"	s
+cpuprint	m_wtime.F90	57;"	s
+cpustart	m_wtime.F90	18;"	s
 create_uvel_shear	m_create_uvel_shear.F90	3;"	s
 cube	m_cube.F90	3;"	s
 cuda_smearing_available	m_turbine_smearing_forces.F90	223;"	f
@@ -345,4 +346,4 @@ wall_forcing	m_wall_forcing.F90	4;"	s
 wall_forcing_kernel	m_wall_forcing_kernel.F90	5;"	s
 wrap_180_controller	m_turbine_controller.F90	815;"	f
 wrap_pi	m_turbine_yaw_controller.F90	5;"	f
-wtime	m_wtime.F90	83;"	f
+wtime	m_wtime.F90	1;"	a

@@ -3,8 +3,7 @@ This repository contains a 3D implementation of a Lattice-Boltzmann model on a D
 I (Geir Evensen) have received support from [EQUINOR](https://www.equinor.com), the [UrbanAIR](https://www.urbanair-project.eu/) project,
 and [NORCE](https://www.norceresearch.no) while developing the code.
 
-The code, NVIDIA's CUDA Fortran, runs on a single core, an OPEN-MP or MPI multicore, a single GPU, or multiple GPUs using MPI, with optimization primarily for the GPU
-and multiple GPUs.  The code runs in single precision as default but a flag copiles a double precision version.
+The Fortran code supports serial and OpenMP CPU execution, as well as CUDA Fortran on NVIDIA GPUs. MPI supports distributed runs on CPUs and GPUs. The code uses single precision by default and can also be built in double precision.
 
 The collision operator is a single relaxation time with relaxation to a third-order Hermite expansion of the equilibrium distribution similar to the approach taken by
 [Jacob et al (2018)](https://hal.science/hal-02114308) and [Feng et al, (2018)](https://doi.org/10.1029/2020MS002107), but excluding the hybrid regularization using
@@ -13,13 +12,11 @@ second-order BGK expansion.
 
 The turbulence closure scheme is the one described by [Vreman (2004)](https://doi.org/10.1063/1.1785131).
 
-The model boundary conditions are periodic or closed no-slip or free-slip two-timestep bounceback in the i-, j-, and k-directions. Additionally, there are
-inflow-outflow conditions in the i and j -directions.
+The model supports periodic and closed no-slip or free-slip boundaries in all three directions, and open inflow/outflow boundaries in the horizontal directions. Atmospheric runs can use a logarithmic vertical inflow profile and apply a wall stress at the free-slip bottom boundary.
 
-The code allows for inserting solid bodies within the model domain to simulate, e.g., flow around an airfoil or a cylinder.
+The code allows solid bodies within the domain, for example to simulate flow around an airfoil or a cylinder.
 
-Additionally, there is a complete implementation of an actuator line model for the NREL-5Mw wind turbine on an arbitrary rotor plane, and it is possible to include multiple
-turbines at any location of the model domain.
+Wind-farm simulations support multiple turbines with external blade geometry and airfoil data, rotor yaw and tilt, and dynamic turbine control. The code provides an actuator line model with an optional near-wake smearing correction and a rotating actuator disk model.
 
 Inflow turbulence is mimicked or introduced at a section inside the inflow boundary at i=1 (typically at the slice i=10) by applying a smooth in space
 and time, pseudo-random force on the fluid.
@@ -35,209 +32,7 @@ The forcing function for the inflow turbulence, the turbines, and the buoyancy f
 
 ## Release notes
 
-### Aug 2026 — Second update: Generalized turbine model, external turbine definitions, and turbine control
-
-The turbine implementation has been substantially generalized and reorganized. Hard-coded blade geometry and aerodynamic data have been removed, turbine-type properties have been separated from the state of individual turbines, and turbine geometry and airfoil data are now read from external files. The turbine controller has also been extended to include rotor-speed and collective-pitch control in addition to yaw control.
-
-#### Blade geometry and turbine definition
-
-- Added a turbine definition file (`turbine_def.in`) containing rotor dimensions, blade geometry, aerodynamic twist, operating parameters, and references to the corresponding airfoil files.
-- Blade geometry is defined by blade-element length (`DC`), radial position (`RELM`), chord, twist, and associated airfoil file.
-- Added consistency checks to ensure that blade elements start at the hub radius and terminate at the specified rotor radius.
-- Blade geometry is read in physical units and automatically converted to lattice units during initialization.
-- Turbine-type properties such as rotor and blade geometry are stored globally in `mod_turbine_def` and shared by all turbines of the same type.
-
-#### Airfoil database
-
-- Airfoil polars are stored in individual text files, with one aerodynamic lookup table for each blade element.
-- Each file contains a four-column table:
-
-  ```text
-  # angle[deg]    Cl      Cd      Cm
-  ```
-
-- Comment lines beginning with `#` or `!` are ignored.
-- The number of aerodynamic data points in each airfoil file is detected automatically, while `nrd` specifies the maximum permitted table size.
-- Airfoil tables are automatically transferred to the GPU during initialization.
-- Removed the previous `nfoil()` mapping; each blade element now directly references its aerodynamic lookup table.
-
-#### Turbine and actuator-model configuration
-
-- Farm-wide turbine and actuator-model settings are read from `infile.in`.
-- `actuator_model` selects between the actuator line model (`0`) and rotating actuator disk model (`1`).
-- `nazim` specifies the number of azimuthal sampling points per radial position for the rotating actuator disk model.
-- Prescribed RPM, tip-speed ratio, pitch angle, tip-loss model, and controller parameters are specified as common turbine-model parameters.
-- Each turbine is assigned an individual number, name, hub position, yaw angle, and tilt angle.
-- Hub coordinates are specified directly as physical `(x,y,z)` coordinates in meters rather than grid indices, making turbine placement independent of grid resolution.
-
-#### Turbine control
-
-The original yaw controller introduced in the previous August update has been integrated into a more general turbine-control framework.
-
-- `localwind=0`: use the yaw angle specified for each turbine in `infile.in`.
-- `localwind=1`: control each turbine using its locally resolved upstream wind.
-- `localwind=2`: align the turbines using the externally prescribed inflow direction.
-- For local control, the resolved velocity is averaged over an upstream sampling plane and may be low-pass filtered to reduce sensitivity to turbulent fluctuations.
-- Yaw motion is limited by a specified maximum yaw rate and yaw deadband.
-- If a target tip-speed ratio (TSR) is specified, rotor RPM is dynamically adjusted to maintain that TSR below rated conditions.
-- Rotor speed is limited to the specified rated RPM.
-- Above rated conditions, collective blade pitch is adjusted to regulate aerodynamic power toward the specified rated turbine power.
-- Pitch control is constrained by minimum and maximum pitch angles and a maximum pitch rate.
-- Aerodynamic power is obtained from the resolved actuator forces and rotor torque and fed back to the pitch controller.
-- Controller updates are performed at the specified `dtcontrol` interval rather than every CFD timestep.
-- Each turbine is controlled independently and can therefore respond to local wake-induced variations in wind speed and direction.
-
-#### Internal implementation
-
-- Removed all hard-coded NREL 5 MW blade geometry and aerodynamic tables.
-- Separated turbine-type properties from individual turbine state.
-- `turbine_t` now contains only quantities associated with an individual turbine, such as name, hub position, rotor phase, yaw, tilt, angular velocity, and pitch angle.
-- Blade geometry, rotor properties, operating limits, and aerodynamic data are stored globally in `mod_turbine_def`.
-- Actuator-point data are constructed from the shared turbine definition and the instantaneous state of each turbine.
-- The same blade geometry and aerodynamic force calculations are used by both the actuator line and rotating actuator disk models.
-
-#### Example `turbine_def.in`
-
-```text
-rotorradius   = 75.0         ! [m]
-hubradius     = 2.00         ! [m]
-nrchords      = 25
-nrd           = 150
-ratedrpm      = 12.1         ! [rev/min]
-ratedpower    = 6.0e6        ! [W]
-pitch_min     = 0.0          ! [deg]
-pitch_max     = 30.0         ! [deg]
-pitchrate_max = 8.0          ! [deg/s]
-
-Foil          DC      RELM     Chord       Twist      foilfile
-foil_1   3.28949   3.64474    3.5000   54.654600    af_1.dat
-...
-foil_25  0.65790  76.67135    0.7140   -3.632710    af_25.dat
-```
-
-#### Example airfoil file
-
-```text
-# angle[deg]      Cl          Cd          Cm
--180.0      -0.00100     0.60000     0.00000
-...
-   0.0       0.02315     0.00972    -0.01284
-...
- 180.0       0.00100     0.60000     0.00000
-```
-
-#### Updated turbine section in `infile.in`
-
-```text
-# Turbine definitions
- 2                ! nturbines       : Number of turbines
- NREL6MW          ! turbname        : Turbine type
- 0                ! actuator_model  : Actuator line (0), actuator disk (1)
- 36               ! nazim           : Number of azimuthal points per radius in ADM
- 1                ! localwind       : 0-infile yaw, 1-local upstream wind, 2-external wind direction
- 1.0              ! dtcontrol       : Controller update interval [s]
- 0.3              ! yawrate_max     : Maximum yaw rate [deg/s]
- 2.0              ! yaw_deadband    : Yaw-controller deadband [deg]
- 3.0              ! filter_time     : Local-wind filter time scale [s]
- 0.0              ! pitchangle      : Prescribed collective pitch angle [deg]
- 8.95             ! turbrpm         : Prescribed turbine RPM
- 0.00             ! tipspeedratio   : Target TSR; if > 0, overrides prescribed RPM
- 0                ! itiploss        : Tip loss: 0-none, 1-Prandtl, 2-Shen
-
-# Turbine number/name and hub position [m], yaw and tilt [deg]
- 1 T1 250.0  480.0  90.0  0.0  0.0
- 2 T2 250.0  680.0  90.0  0.0  0.0
-```
-
-
-### Aug 2026 — Boundary-condition rewrite, yaw control, and rotating actuator disk model
-
-#### Boundary conditions
-
-- Reworked the inflow/outflow boundary conditions in both the `i` and `j` directions to support time-varying inflow directions over the full 0–360° range.
-- Boundary faces automatically switch between inflow and outflow according to the instantaneous flow direction.
-- Added smooth transitions between inflow and outflow treatment near changes in boundary orientation.
-- Updated corner treatment for consistency with the directional inflow/outflow conditions.
-
-#### Turbine yaw control
-
-- Introduced local yaw control for individual turbines.
-- Added three yaw modes through `localwind`:
-  - `0`: use the prescribed turbine yaw angles.
-  - `1`: align each turbine using the locally resolved upstream wind direction.
-  - `2`: align turbines using the externally prescribed inflow direction.
-- Added controller update interval, maximum yaw rate, yaw deadband, and local-wind filtering parameters.
-- The yaw-control implementation was subsequently incorporated into the more general turbine controller described in the second August update above.
-
-#### Rotating actuator disk model
-
-- Added a rotating actuator disk model (ADM-R) as an alternative to the actuator line model (ALM).
-- ADM-R uses the same blade geometry, airfoil data, and aerodynamic force calculation as the ALM, but distributes the blade forces over multiple azimuthal sample points at each radial position.
-- Added an input option for selecting ALM or ADM-R.
-- The number of ADM-R azimuthal sampling points is controlled by `nazim`.
-
-#### Corrections
-
-- Fixed a drag-sign error in the turbine blade-force calculation.
-
-### (Jan 2026): Code upgraded to allow for MPI parallelization and buoyancy forcing
-**Previous version**
-  - As this release is a major upgrade, I may have introduced some issus. The previous operational code is stored under the ```version_gpu``` branch.
-  - The Netcdf diagnostics dump needs an update for use with MPI tiles and the Buoyancy (potential temperature) variable.
-
-**MPI parallelization**
-  - To use MPI, compile with MPI=1. (```make -B MPI=1 CUDA=1``` for multiple GPU boards, and ```make -B MPI=1``` for multiple CPUs).
-    The MPI parallelization should scale almost linearly on multiple CPUs and GPUs, and is much more efficient than using OPEN-MP.
-  - The MPI parallelization splits the model domain into a number of tiles in the ```j```-direction.
-  - Edit mod_dimensions where ```ny``` is now the local tile dimension, and ```nyg``` is the global grid dimension in the ```j```-direction.
-    And note that ```nyg = nrtiles x ny```.
-  - I have completely rewritten the actuatorline model for MPI parallelization, allowing blades and forces to intersect tile boundaries.
-    You can also add a tilt and yaw angle to the rotor in the infile.in where the format for turbines is slightly updated.
-  - Restart and diagnostic files now include the tile number in the file name, e.g., ```tec_0002_020050.plt``` and ```restart_0002_020050.uf```,
-    which refer to a diagnostic file and a restart file for tile number 2 at the timestep 20050. For plotting, you will now have to read multiple
-    files per timestep. For consistency, all runs, also without MPI parallelization, include a tile number in the file name (0000 in the non-MPI case).
-    Due to the larger number of output files, I am now dumping them in directories: output, restart, and testing
-  - To start an MPI simulation to run on 4 GPUs or 4 CPUs, type
-```text
-   ulimit -s unlimited (when running on CPUs)
-   mpirun -np 4 boltzmann
-```
-
-**Buoyancy forcing**
-  - infile.in now includes additional lines specifying if buoyancy forcing is included and if the atmospheric boundary layer is stable, neutral, or unstable.
-```text
- # Atmospheric boundary layer
- 2                ! iablvisc      : mode for ABL (0-none, 1-mechanical layer, 2-bouyancy scheme)
- 400.0            ! ablheight     : height of ABL in meters
- 1                ! istable       : Stability of ABL when iablvisc=2 (1=stable, 0=netural, -1=unstable)
-```
-  - When including buoyancy forcing, the model includes an additional macroscopic potential temperature variable that is advected and diffused by solving
-    an advection-diffusion equation using an RK2 method with upstream spatial differences for the advection term. Input to the advection-diffusion solver is
-    the macroscopic fluid velocities and the eddy diffusivity calculated from tau, but with some constraints introduced for stability.
-  - The buoyancy force is a global force applied in every grid point (which adds to the computational cost).
-  - The stable case uses Dirichlet boundary conditions on inflow and the closed boundaries, and a radiation condition for the outflow.
-  - The unstable case uses periodic conditions in the x direction, a Neumann condition for heat flux on the surface boundary, and a Dirichlet condition for
-    constant temperature at the top boundary.
-
-**Notes**
-  - The forcing_apply currently uses only second order Hermite expansion for saving some cpu time. Revert to 3rd order in case of instabilities
-    related to strong forces.
-
-  - Note also the minor change in infile.in where I replaced lnodump with ldump and where ldump needs to be true for saving diagnostics and restart files.
-```text
- T                ! ldump         : Saving of diagnostics and restarts files
-```
-
-### (Oct 2025) The latest pushes have been major upgrades. Speedup is now around 100 on GPU relative a single CPU core.
-  - The code uses pointers to switch beteen f1 and f2 every second timestep. This allows for a significant simplification
-    for the implementation of boundary conditions and reduces the load on the GPU for the postcoll routine.
-  - postcoll now replaces fequil2, regularization, vreman and collisions, which are all done in one common kernel.
-  - The actuatorline model was a mess, and I have now cleaned it up and tested it again.
-  - I have changed the format of the infile.in. Also, if there is no infile.in present, running boltzmann will generate one for you.
-  - I have developed a relatively robust test environment. If you activate ltesting in infile.in the code will dump the whole distribution function
-    f in a file at the end of the simulation e.g., ```testing000200.uf``` if you run 200 time-steps. All subsequent 200 time-steps runs will then compute the
-    difference between the latest simulations and the reference ```testing000200.uf``` file. A tolerance of (RMSE=0.1E-06 and MAXERR=0.1E-05) are acceptable in
-    single precision.
+See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the latest changes and release history.
 
 ## License
 
@@ -282,7 +77,7 @@ If you plan to collaborate or contribute anything to the project, use the <a hre
 
 ### 1a. Basic installation
 
-Create a directory to clone the three following repositories:
+Clone the LBM repository.
 
 ```bash
 git clone git@github.com:geirev/LBM.git
@@ -298,7 +93,7 @@ git clone git@github.com:geirev/LBM.git
 ```bash
 git clone git@github.com:<userid>/LBM.git
 pushd LBM
-git remote add upstream git://github.com:geirev/LBM
+git remote add upstream https://github.com/geirev/LBM
 popd
 ```
 or, if you have not set up git-ssh (or see instructions below)
@@ -308,7 +103,7 @@ pushd LBM
 git remote add upstream https://github.com/geirev/LBM
 ```
 
-If you are new to Git, read the section <a href="#git-instructions">Git instructions</a>
+If you are new to Git, read the section <a href="#8-git-instructions">Git instructions</a>
 
 ## 2. Required Packages
 
@@ -374,89 +169,32 @@ Some editing of paths and makefile may be necessary in this case.
 
 ## 3. Compile the `LBM` code
 
-For gpu compilation run 'nvidia-smi' or 'lshw -C display' to find you gpu-card.
-Then check the compute capability of your gpu in the table
-[https://developer.nvidia.com/cuda-gpus](https://developer.nvidia.com/cuda-gpus).
-Note also the link to the old/legacy GPU cards in the link
-[https://developer.nvidia.com/cuda-legacy-gpus] (https://developer.nvidia.com/cuda-legacy-gpus), and also be aware that some old GPU cards
-may require you to install older versions than nvhpc-25-7.
+Run the build commands from the repository's `src/` directory.
 
-Navigate to the `src` folder and open the makefile and specify the correct -gpu=ccXX flag.
 ```bash
 cd LBM/src
-vi makefile
+make help
 ```
 
-Typically you will only need to edit the file `mod_dimensions.F90` to set the grid dimensions before compilations.
+Plain `make` also shows the case table and build options. Supply `CASE` on the command line to build a predefined grid and tile layout from [`src/mod_dimensions.F90`](src/mod_dimensions.F90). Some examples follow.
 
-Then compile and install the executable in the target directory, defaulting to
-`$HOME/bin` so make sure `$HOME/bin` exists and is included in your path:
+| Configuration | Command |
+| --- | --- |
+| City2 on one CPU core (gfortran) | `make -j8 CASE=12 GFORTRAN=1` |
+| City2 with OpenMP (gfortran) | `make -j8 CASE=12 GFORTRAN=1 MP=1` |
+| City2 on one NVIDIA GPU | `make -j8 CASE=12 CUDA=1` |
+| Dudgeon at 5 m with CUDA and MPI on A100 | `make -j8 CASE=2 CUDA=1 MPI=1 GPU_ARCH=cc80` |
+| Turbine smearing test in double precision on RTX 5090 | `make -j8 CASE=9 CUDA=1 GPU_ARCH=cc120 DP=1` |
 
-Default is compilation for single core in single precision on D3Q27 lattice using nvfortran/pgf90.
-```bash
-make -B
-```
-where the `-B` option force compilation from scratch.
+CUDA uses `GPU_ARCH=ccnative` by default. Set `GPU_ARCH=cc80,cc120` to build for both listed architectures. The source selects the lattice unless you pass `D3Q19=1`. For NetCDF output, pass `NETCDF=1` and set `NCFDIR` to the installation prefix if needed.
 
-When running on a single core or using OPEN-MP, gfortran generates a faster executable than nvfortran, so use
-```bash
-make -B GFORTRAN=1
-```
-to generate an executable for a single core in single precision on D3Q27 lattice using gfortran.
-
-Similarly to compile for OPEN-MP in single precision on D3Q27 lattice using gfortran
-```bash
-make -B GFORTRAN=1 MP=1
-```
-
-nvfortran compilation for single core in single precision on D3Q19 lattice
-```bash
-make -B D3Q19=1
-```
-
-nvfortran compilation for OPEN-MP in single precision on D3Q27 lattice
-```bash
-make -B MP=1
-```
-
-nvfortran compilation for CUDA GPU in single precision and D3Q27 lattice
-```bash
-make -B CUDA=1
-```
-
-nvfortran compilation for CUDA GPU in single precision and D3Q27 lattice with MPI parallelization
-```bash
-make -B CUDA=1 MPI=1
-```
-
-nvfortran compilation for MPI paralleization on CPUs in single precision and D3Q27 lattice
-```bash
-make -B MPI=1
-```
-
-Compilation for CUDA GPU in double precision and D3Q27 lattice
-```bash
-make -B DP=1 CUDA=1
-```
-
-To recompile from scratch add a -B flag. (Necessary if you change in between parallelization settings like CUDA or OPEN-MP).
-
-E.g., recomile for GPU in double precision using D3Q19 lattice
-```bash
-make -B CUDA=1 DP=1 D3Q19=1
-```
-
-To compile and link the netcdf library you compile as
-```bash
-make -B CUDA=1 NETCDF=1
-```
-Some editing of paths to NETCDF libraries etc in the makefile might be necessary.
+The build installs `boltzmann` in `$HOME/bin` by default. Set `BINDIR` to use a different directory and put that directory on your `PATH`. Clean the build before switching cases or compiler settings, or pass `-B` to force recompilation.
 
 Running in single precision is about 3 faster than using double precision.
 
 Running on the D3Q19 lattice reduces the CPU time with around 40 % but seems to introduce some noise for high Reynolds number flow.
 
-A test running 200 time steps on single CPU, with OPEN-MP, and GPU for a domain of 121x121x928 gave the following wall times:
+A test running 200 time steps on single CPU, with OPEN-MP, and GPU for a domain of 121x121x928 gave the following wall times. The commands in this historical benchmark predate the `CASE` option:
 
 ```bash
 single-core     (gfortran)  :  753.83 s   (make -B GFORTRAN=1)
@@ -478,68 +216,25 @@ Also, for single core and OPEN-MP gfortran is faster than nvfortran with the com
 
 ## 4. Run the code
 
-Start by defining the required grid dimensions in the src/mod_dimensions.F90 file, and compile.
+Build the desired case from `src/`, then create a separate run directory, preferably on a scratch disk or work area.
 
-Create a separate catalog preferably on a large scratch disk or work area, e.g.,
 ```bash
 mkdir rundir
 cd rundir
-ulimit -s unlimited
-boltzmann
-```
-The model will then generate a template `infile.in` file.
-Spend some time understanding the inputs you can provide through the infile.in.
-
-If you want to run with wind turbines, link or copy the `Airfoils` directory to the rundir and
-define a number of turbines larger than 0 with their grid locations at the bottom of the `infile.in`.
-
-The example infile.in corresponds to a  2D city case with flow through the city, and the program should run without any other input files. Just choose
-the city2 case in mod_dimensions.F90. You can also use this grid for the cylinder case by changing `city2` to `cyliner` in the infile.in.
-For more realistic 3D runs increase the number of vertical grid points.
-
-The plots/uvel.orig file defines an atmospheric boundary layer if it is found in the run direcotry.
-
-In summary to execute the code on a single core:
-```bash
-ulimit -s unlimited
 boltzmann
 ```
 
-To run the code on 18 cores using OPEN-MP:
+If `infile.in` is missing, `boltzmann` generates a template. Edit that template before starting the simulation. `CASE=12` selects the small City2 grid. For turbine runs, provide the directory named by `turbname` in the run directory. It must contain `turbine_def.in` and the referenced airfoil files. Specify turbine hub positions in metres in `infile.in`.
+
+For vertical inflow shear or a bottom wall model, set the `wind_profile` and `wall_model` flags and supply `zref` and `z0` in metres. For the bottom wall model, use a free-slip lower boundary. For actuator-line smearing correction, enable the first logical switch on the `Smearing Prandtl` line in the turbine input. See the [release notes](RELEASE_NOTES.md) for details.
+
+Run a single-GPU build with `boltzmann`. For CPU runs, set `ulimit -s unlimited` before starting and set `OMP_NUM_THREADS` for OpenMP builds. For MPI runs, use one rank per configured tile. For example, the 5 m Dudgeon case (`CASE=2`) uses eight ranks.
+
 ```bash
-export OMP_NUM_THREADS=18
-ulimit -s unlimited
-boltzmann
+mpirun -np 8 boltzmann
 ```
 
-To run on the GPU it's just:
-```bash
-make -B CUDA=1
-boltzmann
-```
-
-To run on multiple GPUs (4 in this case) using MPI:
-```bash
-make -B CUDA=1 MPI=1
-mpirun -np 4 ./boltzmann
-```
-Note the definition of `ny_global` vs `ny` in mod_dimensions.F90.
-
-To run on multiple CPU cores (24 here) using MPI:
-```bash
-make -B MPI=1
-ulimit -s unlimited
-mpirun -np 24 --bind-to core ./boltzmann
-```
-Note the definition of `ny_global` vs `ny`.
-
-To run on multiple CPU cores (24 here) using MPI and OPEN-MP on two cores:
-```bash
-make -B MPI=1 MP=1
-export OMP_NUM_THREADS=2
-mpirun -np 12 --map-by ppr:12:socket:pe=2 --bind-to core  ./boltzmann
-```
-Note the definition of `ny_global` vs `ny`.
+In the case table, `ny` is the number of grid cells per tile and `nyg = ntiles * ny` is the global number in the `j` direction.
 
 ## 5. Code profiling
 To profile the code run, e.g.,
@@ -553,8 +248,8 @@ nvprof boltzmann
 which gives a detailed listing of the CPU time used by each kernel.
 
 To obtain more realistic profiling, removing the device to host copying which starts dominating for short GPU runs, set
-`lnodump` to `true` and  `ltiming` to `false` in `infile.in`. This avoids writing dianostic and restart files and
-eliminates all the syncs before and after kernal lauches which the profiling
+`ldump` to `false` and  `ltiming` to `false` in `infile.in`. This avoids writing diagnostic and restart files and
+eliminates all the syncs before and after kernel launches which the profiling
 reacts on but which has little impact on the total simulation time.
 
 
@@ -577,7 +272,7 @@ turbulent kinetic energy.
 An alternative to Tecplot is the open-source program Paraview which also reads Tecplot files. However ensure that the option `tecout` is set to `0` to dump
 full Tecplot files.
 
-Note also the option to output netcdf files by setting `tecout` to `3` in `infile.in` and compiling with NEDCDF=1.
+Note also the option to output netcdf files by setting `tecout` to `3` in `infile.in` and compiling with NETCDF=1.
 
 
 ---
@@ -612,17 +307,11 @@ The main program then has access to all the global variables defined in the modu
 knows the header of the subroutine and the compiler checks the consistency between the call
 and the subroutine definition.
 
-make new -> updates the dependencies for the makefile
-make tags -> runs ctags (useful if you use vim)
-
-The current makefile updates the dependencies at every compilation, so if you add a file with a new subroutine you can just type make and it will be included
-in the compilation.
-
-For this to work install the scripts in the ./bin in your path and install ctags
+The Makefile invokes the scripts in [`bin/`](bin/) using relative paths. `mksource.sh` generates `src/source.files`, and `mkdepend.pl` generates the Fortran module dependency rules in `src/depends.file`. From `src/`, `make tags` runs `tags.sh` to generate Vim-compatible Fortran tags using Perl.
 
 ---
 
-## 7. Git instructions
+## 8. Git instructions
 
 When working with git repositories other than the ones you own, and when you expect to contribute to the code,
 a good way got organize your git project is described in https://opensource.com/article/19/7/create-pull-request-github

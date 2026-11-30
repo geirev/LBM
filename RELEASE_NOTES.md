@@ -1,0 +1,227 @@
+# Release notes
+
+## Nov 2026 — Vertical inflow shear, bottom wall model, and actuator-line smearing correction
+
+### Vertical inflow profile and bottom wall model
+
+- Set `wind_profile` to `T` in `infile.in` to apply a neutral logarithmic vertical profile at the inflow. The prescribed inflow speed is the reference speed at `zref`, and `z0` sets the surface roughness length. Both heights are specified in metres. The generated profile is written to `uvel_shear.dat`.
+- Set `wall_model` to `T` with a free-slip lower boundary, for example `kbnd=22` for free slip at both vertical boundaries. The wall model uses the local horizontal velocity at the first fluid node and a logarithmic wall law to compute surface shear stress. It applies the stress as a horizontal force that opposes the flow in the first fluid layer.
+- The profile and wall model are controlled independently on the `wind_profile, wall_model, zref, z0` line in `infile.in`.
+
+### Actuator-line near-wake smearing correction
+
+- Added the Meyer Forsting near-wake correction for the actuator line model. It corrects the sampled axial and tangential velocities at the blade sections for the effect of Gaussian force spreading before evaluating the blade forces.
+- The default CUDA implementation uses an explicit update. It uses the previous time step's induced-velocity correction to predict circulation at the current step and evaluates the corresponding correction without nonlinear iterations. The CPU implementation uses the iterative method.
+- The turbine input has separate logical switches for smearing correction and Prandtl tip loss. The smearing correction applies to the actuator line model.
+
+If you are reusing an older `infile.in`, generate a fresh template in a separate run directory and transfer your settings. The input reader expects the new fields in order.
+
+### Build configuration and scripts
+
+- Select a predefined grid and MPI tile layout at build time with `CASE=N`. From `src/`, plain `make` or `make help` prints the available cases and build options. The case table is generated from `mod_dimensions.F90` by `bin/list_cases.awk`.
+- CUDA builds use `GPU_ARCH=ccnative` by default. Set `GPU_ARCH=cc80` for A100 or `GPU_ARCH=cc120` for RTX 5090 when targeting a specific architecture.
+- The Makefile calls `bin/mksource.sh` to generate the source lists and `bin/mkdepend.pl` to generate Fortran module dependencies. `make tags` uses `bin/tags.sh` to generate Vim-compatible Fortran tags with Perl.
+
+## Aug 2026 — Second update: Generalized turbine model, external turbine definitions, and turbine control
+
+The turbine implementation has been substantially generalized and reorganized. Hard-coded blade geometry and aerodynamic data have been removed, turbine-type properties have been separated from the state of individual turbines, and turbine geometry and airfoil data are now read from external files. The turbine controller has also been extended to include rotor-speed and collective-pitch control in addition to yaw control.
+
+### Blade geometry and turbine definition
+
+- Added a turbine definition file (`turbine_def.in`) containing rotor dimensions, blade geometry, aerodynamic twist, operating parameters, and references to the corresponding airfoil files.
+- Blade geometry is defined by blade-element length (`DC`), radial position (`RELM`), chord, twist, and associated airfoil file.
+- Added consistency checks to ensure that blade elements start at the hub radius and terminate at the specified rotor radius.
+- Blade geometry is read in physical units and automatically converted to lattice units during initialization.
+- Turbine-type properties such as rotor and blade geometry are stored globally in `mod_turbine_def` and shared by all turbines of the same type.
+
+### Airfoil database
+
+- Airfoil polars are stored in individual text files, with one aerodynamic lookup table for each blade element.
+- Each file contains a four-column table:
+
+  ```text
+  # angle[deg]    Cl      Cd      Cm
+  ```
+
+- Comment lines beginning with `#` or `!` are ignored.
+- The number of aerodynamic data points in each airfoil file is detected automatically, while `nrd` specifies the maximum permitted table size.
+- Airfoil tables are automatically transferred to the GPU during initialization.
+- Removed the previous `nfoil()` mapping; each blade element now directly references its aerodynamic lookup table.
+
+### Turbine and actuator-model configuration
+
+- Farm-wide turbine and actuator-model settings are read from `infile.in`.
+- `actuator_model` selects between the actuator line model (`0`) and rotating actuator disk model (`1`).
+- `nazim` specifies the number of azimuthal sampling points per radial position for the rotating actuator disk model.
+- Prescribed RPM, tip-speed ratio, pitch angle, tip-loss model, and controller parameters are specified as common turbine-model parameters.
+- Each turbine is assigned an individual number, name, hub position, yaw angle, and tilt angle.
+- Hub coordinates are specified directly as physical `(x,y,z)` coordinates in meters rather than grid indices, making turbine placement independent of grid resolution.
+
+### Turbine control
+
+The original yaw controller introduced in the previous August update has been integrated into a more general turbine-control framework.
+
+- `localwind=0`: use the yaw angle specified for each turbine in `infile.in`.
+- `localwind=1`: control each turbine using its locally resolved upstream wind.
+- `localwind=2`: align the turbines using the externally prescribed inflow direction.
+- For local control, the resolved velocity is averaged over an upstream sampling plane and may be low-pass filtered to reduce sensitivity to turbulent fluctuations.
+- Yaw motion is limited by a specified maximum yaw rate and yaw deadband.
+- If a target tip-speed ratio (TSR) is specified, rotor RPM is dynamically adjusted to maintain that TSR below rated conditions.
+- Rotor speed is limited to the specified rated RPM.
+- Above rated conditions, collective blade pitch is adjusted to regulate aerodynamic power toward the specified rated turbine power.
+- Pitch control is constrained by minimum and maximum pitch angles and a maximum pitch rate.
+- Aerodynamic power is obtained from the resolved actuator forces and rotor torque and fed back to the pitch controller.
+- Controller updates are performed at the specified `dtcontrol` interval rather than every CFD timestep.
+- Each turbine is controlled independently and can therefore respond to local wake-induced variations in wind speed and direction.
+
+### Internal implementation
+
+- Removed all hard-coded NREL 5 MW blade geometry and aerodynamic tables.
+- Separated turbine-type properties from individual turbine state.
+- `turbine_t` now contains only quantities associated with an individual turbine, such as name, hub position, rotor phase, yaw, tilt, angular velocity, and pitch angle.
+- Blade geometry, rotor properties, operating limits, and aerodynamic data are stored globally in `mod_turbine_def`.
+- Actuator-point data are constructed from the shared turbine definition and the instantaneous state of each turbine.
+- The same blade geometry and aerodynamic force calculations are used by both the actuator line and rotating actuator disk models.
+
+### Example `turbine_def.in`
+
+```text
+rotorradius   = 75.0         ! [m]
+hubradius     = 2.00         ! [m]
+nrchords      = 25
+nrd           = 150
+ratedrpm      = 12.1         ! [rev/min]
+ratedpower    = 6.0e6        ! [W]
+pitch_min     = 0.0          ! [deg]
+pitch_max     = 30.0         ! [deg]
+pitchrate_max = 8.0          ! [deg/s]
+
+Foil          DC      RELM     Chord       Twist      foilfile
+foil_1   3.28949   3.64474    3.5000   54.654600    af_1.dat
+...
+foil_25  0.65790  76.67135    0.7140   -3.632710    af_25.dat
+```
+
+### Example airfoil file
+
+```text
+# angle[deg]      Cl          Cd          Cm
+-180.0      -0.00100     0.60000     0.00000
+...
+   0.0       0.02315     0.00972    -0.01284
+...
+ 180.0       0.00100     0.60000     0.00000
+```
+
+### Updated turbine section in `infile.in`
+
+```text
+# Turbine definitions
+ 2                ! nturbines       : Number of turbines
+ NREL6MW          ! turbname        : Turbine type
+ 0                ! actuator_model  : Actuator line (0), actuator disk (1)
+ 36               ! nazim           : Number of azimuthal points per radius in ADM
+ 1                ! localwind       : 0-infile yaw, 1-local upstream wind, 2-external wind direction
+ 1.0              ! dtcontrol       : Controller update interval [s]
+ 0.3              ! yawrate_max     : Maximum yaw rate [deg/s]
+ 2.0              ! yaw_deadband    : Yaw-controller deadband [deg]
+ 3.0              ! filter_time     : Local-wind filter time scale [s]
+ 0.0              ! pitchangle      : Prescribed collective pitch angle [deg]
+ 8.95             ! turbrpm         : Prescribed turbine RPM
+ 0.00             ! tipspeedratio   : Target TSR; if > 0, overrides prescribed RPM
+ 0                ! itiploss        : Tip loss: 0-none, 1-Prandtl, 2-Shen
+
+# Turbine number/name and hub position [m], yaw and tilt [deg]
+ 1 T1 250.0  480.0  90.0  0.0  0.0
+ 2 T2 250.0  680.0  90.0  0.0  0.0
+```
+
+
+## Aug 2026 — Boundary-condition rewrite, yaw control, and rotating actuator disk model
+
+### Boundary conditions
+
+- Reworked the inflow/outflow boundary conditions in both the `i` and `j` directions to support time-varying inflow directions over the full 0–360° range.
+- Boundary faces automatically switch between inflow and outflow according to the instantaneous flow direction.
+- Added smooth transitions between inflow and outflow treatment near changes in boundary orientation.
+- Updated corner treatment for consistency with the directional inflow/outflow conditions.
+
+### Turbine yaw control
+
+- Introduced local yaw control for individual turbines.
+- Added three yaw modes through `localwind`:
+  - `0`: use the prescribed turbine yaw angles.
+  - `1`: align each turbine using the locally resolved upstream wind direction.
+  - `2`: align turbines using the externally prescribed inflow direction.
+- Added controller update interval, maximum yaw rate, yaw deadband, and local-wind filtering parameters.
+- The yaw-control implementation was subsequently incorporated into the more general turbine controller described in the second August update above.
+
+### Rotating actuator disk model
+
+- Added a rotating actuator disk model (ADM-R) as an alternative to the actuator line model (ALM).
+- ADM-R uses the same blade geometry, airfoil data, and aerodynamic force calculation as the ALM, but distributes the blade forces over multiple azimuthal sample points at each radial position.
+- Added an input option for selecting ALM or ADM-R.
+- The number of ADM-R azimuthal sampling points is controlled by `nazim`.
+
+### Corrections
+
+- Fixed a drag-sign error in the turbine blade-force calculation.
+
+## (Jan 2026): Code upgraded to allow for MPI parallelization and buoyancy forcing
+**Previous version**
+  - As this release is a major upgrade, I may have introduced some issus. The previous operational code is stored under the ```version_gpu``` branch.
+  - The Netcdf diagnostics dump needs an update for use with MPI tiles and the Buoyancy (potential temperature) variable.
+
+**MPI parallelization**
+  - To use MPI, compile with MPI=1. (```make -B MPI=1 CUDA=1``` for multiple GPU boards, and ```make -B MPI=1``` for multiple CPUs).
+    The MPI parallelization should scale almost linearly on multiple CPUs and GPUs, and is much more efficient than using OPEN-MP.
+  - The MPI parallelization splits the model domain into a number of tiles in the ```j```-direction.
+  - Edit mod_dimensions where ```ny``` is now the local tile dimension, and ```nyg``` is the global grid dimension in the ```j```-direction.
+    And note that ```nyg = nrtiles x ny```.
+  - I have completely rewritten the actuatorline model for MPI parallelization, allowing blades and forces to intersect tile boundaries.
+    You can also add a tilt and yaw angle to the rotor in the infile.in where the format for turbines is slightly updated.
+  - Restart and diagnostic files now include the tile number in the file name, e.g., ```tec_0002_020050.plt``` and ```restart_0002_020050.uf```,
+    which refer to a diagnostic file and a restart file for tile number 2 at the timestep 20050. For plotting, you will now have to read multiple
+    files per timestep. For consistency, all runs, also without MPI parallelization, include a tile number in the file name (0000 in the non-MPI case).
+    Due to the larger number of output files, I am now dumping them in directories: output, restart, and testing
+  - To start an MPI simulation to run on 4 GPUs or 4 CPUs, type
+```text
+   ulimit -s unlimited (when running on CPUs)
+   mpirun -np 4 boltzmann
+```
+
+**Buoyancy forcing**
+  - infile.in now includes additional lines specifying if buoyancy forcing is included and if the atmospheric boundary layer is stable, neutral, or unstable.
+```text
+ # Atmospheric boundary layer
+ 2                ! iablvisc      : mode for ABL (0-none, 1-mechanical layer, 2-bouyancy scheme)
+ 400.0            ! ablheight     : height of ABL in meters
+ 1                ! istable       : Stability of ABL when iablvisc=2 (1=stable, 0=netural, -1=unstable)
+```
+  - When including buoyancy forcing, the model includes an additional macroscopic potential temperature variable that is advected and diffused by solving
+    an advection-diffusion equation using an RK2 method with upstream spatial differences for the advection term. Input to the advection-diffusion solver is
+    the macroscopic fluid velocities and the eddy diffusivity calculated from tau, but with some constraints introduced for stability.
+  - The buoyancy force is a global force applied in every grid point (which adds to the computational cost).
+  - The stable case uses Dirichlet boundary conditions on inflow and the closed boundaries, and a radiation condition for the outflow.
+  - The unstable case uses periodic conditions in the x direction, a Neumann condition for heat flux on the surface boundary, and a Dirichlet condition for
+    constant temperature at the top boundary.
+
+**Notes**
+  - The forcing_apply currently uses only second order Hermite expansion for saving some cpu time. Revert to 3rd order in case of instabilities
+    related to strong forces.
+
+  - Note also the minor change in infile.in where I replaced lnodump with ldump and where ldump needs to be true for saving diagnostics and restart files.
+```text
+ T                ! ldump         : Saving of diagnostics and restarts files
+```
+
+## (Oct 2025) The latest pushes have been major upgrades. Speedup is now around 100 on GPU relative a single CPU core.
+  - The code uses pointers to switch beteen f1 and f2 every second timestep. This allows for a significant simplification
+    for the implementation of boundary conditions and reduces the load on the GPU for the postcoll routine.
+  - postcoll now replaces fequil2, regularization, vreman and collisions, which are all done in one common kernel.
+  - The actuatorline model was a mess, and I have now cleaned it up and tested it again.
+  - I have changed the format of the infile.in. Also, if there is no infile.in present, running boltzmann will generate one for you.
+  - I have developed a relatively robust test environment. If you activate ltesting in infile.in the code will dump the whole distribution function
+    f in a file at the end of the simulation e.g., ```testing000200.uf``` if you run 200 time-steps. All subsequent 200 time-steps runs will then compute the
+    difference between the latest simulations and the reference ```testing000200.uf``` file. A tolerance of (RMSE=0.1E-06 and MAXERR=0.1E-05) are acceptable in
+    single precision.

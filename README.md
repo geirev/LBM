@@ -29,6 +29,9 @@ The forcing function for the inflow turbulence, the turbines, and the buoyancy f
 <img src="plots/windfarm2.png" width="1200">
 </p>
 
+## Quick start instructions
+
+See [QUICKSTART.md](QUICKSTART.md) for a short instruction to compiling and running LBM.
 
 ## Release notes
 

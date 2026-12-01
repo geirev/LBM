@@ -30,8 +30,8 @@ module mod_dimensions
    integer, parameter :: nx=1529, ny=209, ntiles=4, nz=44
    integer, parameter :: ntracer=0
 #elif CASE == 6
-   ! Dudgeon, dx=10 m: 1377 x 756 (189 per tile) x 40
-   integer, parameter :: nx=1377, ny=189, ntiles=4, nz=40
+   ! Dudgeon, dx=10 m: 1577 x 954(477 per tile) x 40
+   integer, parameter :: nx=1577, ny=477, ntiles=2, nz=40
    integer, parameter :: ntracer=0
 #elif CASE == 7
    ! Dudgeon, dx=16 m: 861 x 472 (118 per tile) x 25

@@ -52,12 +52,6 @@ contains
       periodic_j = periodic_j_in
 
 #ifdef MPI
-      ! Initialize the MPI environment (must be called first)
-      call MPI_Init(ierr)
-
-      ! Get the global rank (process ID) within MPI_COMM_WORLD
-      call MPI_Comm_rank(MPI_COMM_WORLD, mpi_rank, ierr)
-
       ! Get the total number of processes in MPI_COMM_WORLD
       call MPI_Comm_size(MPI_COMM_WORLD, mpi_nprocs, ierr)
 

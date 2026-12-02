@@ -15,6 +15,21 @@ contains
 
 subroutine inflow_turbulence_init
 
+   ! Set up a rectangular forcing perimeter iturb_pos cells inside the
+   ! horizontal domain boundaries. Each point spans all nz vertical levels.
+   !
+   ! Walk the global perimeter once to count this tile's points, then again
+   ! to store their local (i,j) indices, global perimeter index s, and face ID.
+   ! Each corner is visited once.
+   !
+   ! Allocate and zero uu, vv, ww (velocity perturbations) and rr (auxiliary
+   ! random field) for time slices 0:nrturb. CUDA builds store these buffers
+   ! and the point map on the GPU.
+   !
+   ! inflow_turbulence_update fills the buffers with correlated random fields.
+   ! At each step, the forcing kernel uses the face ID and wind direction to
+   ! apply perturbations on open faces where the wind blows inward.
+
    use mod_dimensions, only : nx,ny,nz,nyg
    use m_readinfile,   only : nrturb
 #ifdef MPI

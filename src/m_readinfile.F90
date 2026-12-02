@@ -138,79 +138,88 @@ contains
 subroutine readinfile()
 
    use m_mkinfile
+#ifdef MPI
+   use mpi
+   use m_mpi_decomp_init, only : mpi_rank
+#endif
 
    implicit none
 
    character(len=1) :: ver
-   logical          :: ex
+   logical          :: ex, report_input
+   integer          :: input_status, all_status
+#ifdef MPI
+   integer          :: mpi_ierr
+#endif
    real             :: gridrn
    integer          :: n
 
 
 !===============================================================================
-!  Check execution directory
+!  Check the run directory and generate a template on rank 0 if needed.
 !===============================================================================
 
-   inquire(file='main.F90',exist=ex)
+   report_input = .true.
+#ifdef MPI
+   report_input = mpi_rank == 0
+#endif
 
-   if (ex) then
-      stop 'You are executing boltzmann in the src/ directory'
+   input_status = 0
+   if (report_input) then
+      inquire(file='main.F90',exist=ex)
+      if (ex) then
+         print '(a)','You are executing boltzmann in the src/ directory'
+         input_status = 2
+      else
+         inquire(file='infile.in',exist=ex)
+         if (.not.ex) then
+            print '(a)','Did not find input file infile.in'
+            print '(a)','Generating new template infile.in.....'
+            call mkinfile()
+            print '(a)','Please edit infile.in and relaunch boltzmann'
+            input_status = 1
+         endif
+      endif
    endif
+#ifdef MPI
+   call MPI_Bcast(input_status, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, mpi_ierr)
+#endif
+   if (input_status /= 0) call finish_input(input_status == 2)
 
-
-!===============================================================================
-!  Check for input file
-!===============================================================================
-
-   inquire(file='infile.in',exist=ex)
-
-   if (.not.ex) then
-
-      print '(a)','Did not find input file infile.in'
-      print '(a)','Generating new template infile.in.....'
-
-      call mkinfile()
-
-      print '(a)','Please edit infile.in and relaunch boltzmann'
-
-      stop
-
-   endif
-
-
-!===============================================================================
-!  Read input file
-!===============================================================================
-
-   print '(a)', &
+   if (report_input) print '(a)', &
       '--------------------------------------------------------------------------------'
 
-   open(10,file='infile.in')
+   open(10,file='infile.in',status='old',action='read',iostat=input_status)
+   if (input_status /= 0) then
+      if (report_input) print '(a)','ERROR: could not open infile.in'
+      input_status = 2
+      goto 300
+   endif
 
 !-------------------------------------------------------------------------------
 !  Diagnostics and GPU configuration
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) ltiming
-   print '(a,tr7,l1)', &
+   read(10,*,err=100,end=100) ltiming
+   if (report_input) print '(a,tr7,l1)', &
       'ltiming           = ',ltiming
 
-   read(10,*,err=100) ltesting
-   print '(a,tr7,l1)', &
+   read(10,*,err=100,end=100) ltesting
+   if (report_input) print '(a,tr7,l1)', &
       'ltesting          = ',ltesting
 
-   read(10,*,err=100) ldump
-   print '(a,tr7,l1)', &
+   read(10,*,err=100,end=100) ldump
+   if (report_input) print '(a,tr7,l1)', &
       'ldump             = ',ldump
 
-   read(10,*,err=100) ntx,nty,ntz
-   print '(a,3i4)', &
+   read(10,*,err=100,end=100) ntx,nty,ntz
+   if (report_input) print '(a,3i4)', &
       'threads per block = ',ntx,nty,ntz
 
-   read(10,*,err=100) lmeasurements
-   print '(a,tr7,l1)', &
+   read(10,*,err=100,end=100) lmeasurements
+   if (report_input) print '(a,tr7,l1)', &
       'lmeasurements     = ',lmeasurements
 
 
@@ -218,22 +227,22 @@ subroutine readinfile()
 !  Numerical model
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) experiment
-   print '(a,a)', &
+   read(10,*,err=100,end=100) experiment
+   if (report_input) print '(a,a)', &
       'experiment        = ',trim(experiment)
 
-   read(10,*,err=100) ibgk
-   print '(a,i1)', &
+   read(10,*,err=100,end=100) ibgk
+   if (report_input) print '(a,i1)', &
       'BGK order of feq  = ',ibgk
 
-   read(10,*,err=100) ihrr
-   print '(a,i1)', &
+   read(10,*,err=100,end=100) ihrr
+   if (report_input) print '(a,i1)', &
       'HRR regularization= ',ihrr
 
-   read(10,*,err=100) ivreman,smagorinsky
-   print '(a,i1,a,f10.4)', &
+   read(10,*,err=100,end=100) ivreman,smagorinsky
+   if (report_input) print '(a,i1,a,f10.4)', &
       'Vreman mixing     = ',ivreman, &
       ' Smagorinsky=',smagorinsky
 
@@ -242,18 +251,18 @@ subroutine readinfile()
 !  Atmospheric boundary layer
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) iablvisc
-   print '(a,i1)', &
+   read(10,*,err=100,end=100) iablvisc
+   if (report_input) print '(a,i1)', &
       'ABL: iablvisc     = ',iablvisc
 
-   read(10,*,err=100) ablheight
-   print '(a,f10.4)', &
+   read(10,*,err=100,end=100) ablheight
+   if (report_input) print '(a,f10.4)', &
       'ABL: ablheight    = ',ablheight
 
-   read(10,*,err=100) istable
-   print '(a,i3)', &
+   read(10,*,err=100,end=100) istable
+   if (report_input) print '(a,i3)', &
       'ABL: stability    = ',istable
 
 
@@ -261,34 +270,35 @@ subroutine readinfile()
 !  Timestepping and output
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) nt0
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) nt0
+   if (report_input) print '(a,i8)', &
       'nt0               = ',nt0
 
-   read(10,*,err=100) nt1
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) nt1
+   if (report_input) print '(a,i8)', &
       'nt1               = ',nt1
 
    if (nt1 <= nt0) then
-      stop 'readinfile: nt1 <= nt0'
+      if (report_input) print '(a)','ERROR: nt1 must exceed nt0'
+      goto 200
    endif
 
-   read(10,*,err=100) iout
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) iout
+   if (report_input) print '(a,i8)', &
       'iout              = ',iout
 
-   read(10,*,err=100) irestart
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) irestart
+   if (report_input) print '(a,i8)', &
       'irestart          = ',irestart
 
-   read(10,*,err=100) iprt1,iprt2,dprt
-   print '(a,3i8)', &
+   read(10,*,err=100,end=100) iprt1,iprt2,dprt
+   if (report_input) print '(a,3i8)', &
       'iprt1, iprt2, dprt= ',iprt1,iprt2,dprt
 
-   read(10,*,err=100) itecout
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) itecout
+   if (report_input) print '(a,i8)', &
       'itecout           = ',itecout
 
 
@@ -296,18 +306,18 @@ subroutine readinfile()
 !  Boundary conditions
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) ibnd
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) ibnd
+   if (report_input) print '(a,i8)', &
       'ibnd              = ',ibnd
 
-   read(10,*,err=100) jbnd
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) jbnd
+   if (report_input) print '(a,i8)', &
       'jbnd              = ',jbnd
 
-   read(10,*,err=100) kbnd
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) kbnd
+   if (report_input) print '(a,i8)', &
       'kbnd              = ',kbnd
 
    lsponge   = .false.
@@ -320,20 +330,20 @@ subroutine readinfile()
 !  Inflow
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) uini,udir
-   print '(a,2(f8.3,a))', &
+   read(10,*,err=100,end=100) uini,udir
+   if (report_input) print '(a,2(f8.3,a))', &
       'inflow (uini,udir)= ',uini,' [m/s]',udir,' [degrees]'
 
-   read(10,*,err=100) wind_profile,wall_model,zref,z0
-   print '(a,tr7,2l1,tr2,f10.2,f10.6)', &
+   read(10,*,err=100,end=100) wind_profile,wall_model,zref,z0
+   if (report_input) print '(a,tr7,2l1,tr2,f10.2,f10.6)', &
       'wind profile, wallmodel, zref,z0 = ',wind_profile,wall_model,zref,z0
 
    timecor=0.98
    turb_length=30.0       ! [m]
-   read(10,*,err=100) inflowturbulence,turbulence_ampl,nrturb
-   print '(a,tr7,l1,tr2,g13.5,tr2,i5)', &
+   read(10,*,err=100,end=100) inflowturbulence,turbulence_ampl,nrturb
+   if (report_input) print '(a,tr7,l1,tr2,g13.5,tr2,i5)', &
       'inflowturbulence  = ', &
       inflowturbulence,turbulence_ampl,nrturb
 
@@ -342,28 +352,28 @@ subroutine readinfile()
 !  Physical scaling
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) kinevisc
-   print '(a,f8.3,a)', &
+   read(10,*,err=100,end=100) kinevisc
+   if (report_input) print '(a,f8.3,a)', &
       'Kinematic viscos  = ',kinevisc,' [m^2/s]'
 
-   read(10,*,err=100) p2l%rho
-   print '(a,f8.3,a)', &
+   read(10,*,err=100,end=100) p2l%rho
+   if (report_input) print '(a,f8.3,a)', &
       'air density       = ',p2l%rho,' [kg/m^3]'
 
-   read(10,*,err=100) p2l%length
-   print '(a,f8.3,a)', &
+   read(10,*,err=100,end=100) p2l%length
+   if (report_input) print '(a,f8.3,a)', &
       'grid cell size    = ',p2l%length,' [m]'
 
-   read(10,*,err=100) p2l%vel
-   print '(a,f8.3,a)', &
+   read(10,*,err=100,end=100) p2l%vel
+   if (report_input) print '(a,f8.3,a)', &
       'wind velocity     = ',p2l%vel,' [m/s]'
 
    ! Convert dimensional inflow velocity to lattice units.
    uini = uini/p2l%vel
 
-   print '(a,f8.3,a)', &
+   if (report_input) print '(a,f8.3,a)', &
       'Non-dim uinflow   = ',uini,' [] Should be less than 0.2'
 
 
@@ -371,18 +381,18 @@ subroutine readinfile()
 !  Averaging
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,'(1x,l1)',err=100) laveraging
-   print '(a,tr7,l1)', &
+   read(10,'(1x,l1)',err=100,end=100) laveraging
+   if (report_input) print '(a,tr7,l1)', &
       'laveraging        = ',laveraging
 
-   read(10,*,err=100) avestart
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) avestart
+   if (report_input) print '(a,i8)', &
       'avestart iteration= ',avestart
 
-   read(10,*,err=100) avesave
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) avesave
+   if (report_input) print '(a,i8)', &
       'avesave iteration = ',avesave
 
 
@@ -390,10 +400,10 @@ subroutine readinfile()
 !  Turbines
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100) ver
+   read(10,'(a)',err=100,end=100) ver
 
-   read(10,*,err=100) nturbines
-   print '(a,i8)', &
+   read(10,*,err=100,end=100) nturbines
+   if (report_input) print '(a,i8)', &
       'Num of turbines   = ',nturbines
 
    if (nturbines > 0) then
@@ -406,78 +416,83 @@ subroutine readinfile()
          tilt(nturbines), &
          turbinename(nturbines))
 
-      read(10,*,err=100) turbname
-      print '(a,a)', &
+      read(10,*,err=100,end=100) turbname
+      if (report_input) print '(a,a)', &
          'Turbine type      = ',trim(turbname)
 
-      read(10,*,err=100) actuator_model
-      print '(a,i8)', &
+      read(10,*,err=100,end=100) actuator_model
+      if (report_input) print '(a,i8)', &
          'Actuator model    = ',actuator_model
 
-      read(10,*,err=100) nazim
-      print '(a,i8)', &
+      read(10,*,err=100,end=100) nazim
+      if (report_input) print '(a,i8)', &
          'nazim in ADM      = ',nazim
 
-      read(10,*,err=100) irotorcontrol
+      read(10,*,err=100,end=100) irotorcontrol
       if (irotorcontrol < 0 .or. irotorcontrol > 3) then
-         write(*,*) 'ERROR: irotorcontrol must be 0, 1, 2 or 3'
-         error stop
+         if (report_input) write(*,*) 'ERROR: irotorcontrol must be 0, 1, 2 or 3'
+         goto 200
       endif
-      print '(a,i8)', 'Rotor control mode = ',irotorcontrol
+      if (report_input) print '(a,i8)', 'Rotor control mode = ',irotorcontrol
 
-      read(10,*,err=100) localwind
-      print '(a,i8)', &
+      read(10,*,err=100,end=100) localwind
+      if (report_input) print '(a,i8)', &
          'localwind         = ',localwind
 
-      read(10,*,err=100) dtcontrol
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) dtcontrol
+      if (report_input) print '(a,f8.3,a)', &
          'dtcontrol         = ',dtcontrol,' [s]'
 
-      read(10,*,err=100) yawrate_max
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) yawrate_max
+      if (report_input) print '(a,f8.3,a)', &
          'yawrate_max       = ',yawrate_max,' [deg/s]'
 
-      read(10,*,err=100) yaw_deadband
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) yaw_deadband
+      if (report_input) print '(a,f8.3,a)', &
          'yaw_deadband      = ',yaw_deadband,' [deg]'
 
-      read(10,*,err=100) filter_time
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) filter_time
+      if (report_input) print '(a,f8.3,a)', &
          'filter_time       = ',filter_time,' [s]'
 
-      read(10,*,err=100) pitchangle
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) pitchangle
+      if (report_input) print '(a,f8.3,a)', &
          'Pitch angle       = ',pitchangle,' [deg]'
 
-      read(10,*,err=100) turbrpm
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) turbrpm
+      if (report_input) print '(a,f8.3,a)', &
          'RPM for act.line  = ',turbrpm,' [rotations/min]'
 
-      read(10,*,err=100) tipspeedratio
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) tipspeedratio
+      if (report_input) print '(a,f8.3,a)', &
          'Tipspeed ratio    = ',tipspeedratio,' []'
 
-      if (turbrpm < 0.0) error stop 'turbrpm must be nonnegative'
-      if (irotorcontrol >= 2 .and. tipspeedratio <= 0.0) &
-         error stop 'positive tipspeedratio required for rotor modes 2 and 3'
+      if (turbrpm < 0.0) then
+         if (report_input) print '(a)','ERROR: turbrpm must be nonnegative'
+         goto 200
+      endif
+      if (irotorcontrol >= 2 .and. tipspeedratio <= 0.0) then
+         if (report_input) print '(a)','ERROR: positive tipspeedratio required for rotor modes 2 and 3'
+         goto 200
+      endif
 
-      read(10,*,err=100) powerloss
-      print '(a,f8.3,a)', &
+      read(10,*,err=100,end=100) powerloss
+      if (report_input) print '(a,f8.3,a)', &
          'Powerloss factor  = ',powerloss,' []'
 
-      read(10,*,err=100) use_smearing, use_prandtl
-      print '(2(a,l1))', &
+      read(10,*,err=100,end=100) use_smearing, use_prandtl
+      if (report_input) print '(2(a,l1))', &
          'Meyer Forsting smearing = ',use_smearing,' Prandtl tiploss=',use_prandtl
 
-      read(10,'(a)',err=100) ver
+      read(10,'(a)',err=100,end=100) ver
 
       do n=1,nturbines
 
-         read(10,*,err=100) &
+         read(10,*,err=100,end=100) &
             iturb,turbinename(n), &
             xpos(n),ypos(n),zpos(n),yaw(n),tilt(n)
 
-         print '(a,x,i4,x,3a,x,5f10.2)', &
+         if (report_input) print '(a,x,i4,x,3a,x,5f10.2)', &
             'Turbine',iturb, &
             '(',trim(turbinename(n)),'):', &
             xpos(n),ypos(n),zpos(n),yaw(n),tilt(n)
@@ -489,25 +504,25 @@ subroutine readinfile()
              zpos(n) < 0.0 .or. &
              zpos(n) > real(nz )*p2l%length) then
 
-            write(*,*)
-            write(*,*) 'ERROR: turbine hub lies outside model domain'
+            if (report_input) write(*,*)
+            if (report_input) write(*,*) 'ERROR: turbine hub lies outside model domain'
 
-            write(*,'(a,i5,2x,a)') &
+            if (report_input) write(*,'(a,i5,2x,a)') &
                'Turbine : ',n,trim(turbinename(n))
 
-            write(*,'(a,3f12.3,a)') &
+            if (report_input) write(*,'(a,3f12.3,a)') &
                'Hub     : ',xpos(n),ypos(n),zpos(n),' [m]'
 
-            write(*,'(a,2f12.3,a)') &
+            if (report_input) write(*,'(a,2f12.3,a)') &
                'x-range : ',0.0,real(nx)*p2l%length,' [m]'
 
-            write(*,'(a,2f12.3,a)') &
+            if (report_input) write(*,'(a,2f12.3,a)') &
                'y-range : ',0.0,real(nyg)*p2l%length,' [m]'
 
-            write(*,'(a,2f12.3,a)') &
+            if (report_input) write(*,'(a,2f12.3,a)') &
                'z-range : ',0.0,real(nz)*p2l%length,' [m]'
 
-            error stop
+            goto 200
 
          endif
 
@@ -515,52 +530,85 @@ subroutine readinfile()
 
    else
 
-      print '(a)','Running without wind turbines'
+      if (report_input) print '(a)','Running without wind turbines'
 
    endif
 
-   close(10)
+   goto 250
+
+100 input_status = 1
+   goto 250
+200 input_status = 2
+250 close(10)
+
+! Every rank must finish with the input file before rank 0 can replace it.
+300 all_status = input_status
+#ifdef MPI
+   call MPI_Allreduce(input_status, all_status, 1, MPI_INTEGER, MPI_MAX, MPI_COMM_WORLD, mpi_ierr)
+#endif
+   if (all_status /= 0) then
+      if (report_input) then
+         if (all_status == 1) then
+            print '(a)','ERROR while reading infile.in'
+            inquire(file='infile_backup.in',exist=ex)
+            if (ex) then
+               print '(a)','infile_backup.in already exists. Edit infile.in and relaunch boltzmann.'
+            else
+               call execute_command_line('mv infile.in infile_backup.in',exitstat=n)
+               if (n == 0) then
+                  call mkinfile()
+                  print '(a)','Saved infile_backup.in and generated a new template infile.in.'
+               else
+                  print '(a)','Could not back up infile.in. Edit it and relaunch boltzmann.'
+               endif
+            endif
+         else if (input_status == 0) then
+            print '(a)','ERROR: another MPI rank could not read or validate infile.in'
+         endif
+      endif
+      call finish_input(.true.)
+   endif
 
 
 !===============================================================================
 !  Conversion factors
 !===============================================================================
 
-   print *
-   print '(a)','Conversion factors:'
+   if (report_input) print *
+   if (report_input) print '(a)','Conversion factors:'
 
-   print '(a,f12.6,a)', &
+   if (report_input) print '(a,f12.6,a)', &
       'p2l%length = ',p2l%length,' [m]'
 
    p2l%time = p2l%length/p2l%vel
 
-   print '(a,f12.6,a)', &
+   if (report_input) print '(a,f12.6,a)', &
       'p2l%time   = ',p2l%time,' [s]'
 
-   print '(a,f12.6,a)', &
+   if (report_input) print '(a,f12.6,a)', &
       'p2l%vel    = ',p2l%vel,' [m/s]'
 
-   print '(a,f12.6,a)', &
+   if (report_input) print '(a,f12.6,a)', &
       'p2l%rho    = ',p2l%rho,' [kg/m^3]'
 
    p2l%visc = p2l%length**2/p2l%time
 
-   print '(a,f12.4,a)', &
+   if (report_input) print '(a,f12.4,a)', &
       'p2l%visc   = ',p2l%visc,' [m^2/s]'
 
-   print *
+   if (report_input) print *
 
 
 !===============================================================================
 !  Compute nondimensional tau from dimensional kinematic viscosity
 !===============================================================================
 
-   print '(a,g13.6,a)', &
+   if (report_input) print '(a,g13.6,a)', &
       'Kinematic visc       = ',kinevisc,' [m^2/s]'
 
    tauin = 0.5 + 3.0*kinevisc/p2l%visc
 
-   print '(a,g13.6,a)', &
+   if (report_input) print '(a,g13.6,a)', &
       'tau from kinevisc    = ',tauin,' [ ]'
 
 
@@ -570,7 +618,7 @@ subroutine readinfile()
 
    kinevisc = kinevisc/p2l%visc
 
-   print '(a,g13.6,a)', &
+   if (report_input) print '(a,g13.6,a)', &
       'Non-dim kinevisc     = ',kinevisc,' [ ]'
 
 
@@ -581,7 +629,7 @@ subroutine readinfile()
    gridrn = p2l%length*uini*p2l%vel / &
             (kinevisc*p2l%visc)
 
-   print '(a,i12,a)', &
+   if (report_input) print '(a,i12,a)', &
       'cell-Reynolds num    = ',nint(gridrn),' [ ]'
 
 
@@ -589,7 +637,7 @@ subroutine readinfile()
 !  Mach number
 !===============================================================================
 
-   print '(a,f8.3,a)', &
+   if (report_input) print '(a,f8.3,a)', &
       'Mach number (u/c)    = ',uini*p2l%vel/330.0,' [ ]'
 
 
@@ -597,22 +645,22 @@ subroutine readinfile()
 !  Error estimates
 !===============================================================================
 
-   print *
-   print '(a)','Error terms:'
+   if (report_input) print *
+   if (report_input) print '(a)','Error terms:'
 
-   print '(a,g12.4)', &
+   if (report_input) print '(a,g12.4)', &
       'Spatial discretization errors proportional to dx^2       :', &
       p2l%length**2
 
-   print '(a,g12.4)', &
+   if (report_input) print '(a,g12.4)', &
       'Time    discretization errors proportional to dt^2       :', &
       p2l%time**2
 
-   print '(a,g12.4)', &
+   if (report_input) print '(a,g12.4)', &
       'Compressibility        errors proportional to dt^2/dx**2 :', &
       p2l%time**2/p2l%length**2
 
-   print '(a,g12.4)', &
+   if (report_input) print '(a,g12.4)', &
       'BGK truncation       errors proportional to (tauin-0.5)^2:', &
       (tauin-0.5)**2
 
@@ -626,25 +674,17 @@ subroutine readinfile()
    return
 
 
-!===============================================================================
-!  Input-file error
-!===============================================================================
+contains
 
-100 continue
+   subroutine finish_input(failed)
+      logical, intent(in) :: failed
 
-   close(10)
-
-   call system('mv -i infile.in infile_backup.in')
-   call mkinfile()
-
-   print *
-   print '(a)','ERROR while reading infile.in'
-   print '(a)','The original input file has been moved to infile_backup.in'
-   print '(a)','A new template infile.in has been generated.'
-   print '(a)','Please check the input file and relaunch boltzmann.'
-
-   stop
-
+#ifdef MPI
+      call MPI_Finalize(mpi_ierr)
+#endif
+      if (failed .and. report_input) stop 1
+      stop
+   end subroutine finish_input
 
 end subroutine readinfile
 

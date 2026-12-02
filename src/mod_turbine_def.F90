@@ -120,6 +120,9 @@ contains
 !=======================================================================
 subroutine turbine_def(turbname)
 
+#ifdef MPI
+   use m_mpi_decomp_init, only : mpi_rank
+#endif
    implicit none
 
    character(len=*), intent(in) :: turbname
@@ -297,6 +300,9 @@ subroutine turbine_def(turbname)
    !------------------------------------------------------------
    ! Print summary
    !------------------------------------------------------------
+#ifdef MPI
+   if (mpi_rank /= 0) return
+#endif
    write(*,*)
    write(*,*) 'Turbine blade definition read from: ', trim(filename)
    write(*,*) 'Blade length       = ', rotorradius,             '[m]'

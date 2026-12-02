@@ -129,10 +129,17 @@ program LatticeBoltzmann
 
 #ifdef MPI
    logical periodic_j_bc
+   integer :: mpi_ierr
 #endif
 
 
+#ifdef MPI
+   call MPI_Init(mpi_ierr)
+   call MPI_Comm_rank(MPI_COMM_WORLD, mpi_rank, mpi_ierr)
+   if (mpi_rank == 0) call printdefines()
+#else
    call printdefines()
+#endif
    call cpustart()
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -140,7 +147,7 @@ program LatticeBoltzmann
    call readinfile()
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-! Initialize MPI and domain decomposition
+! Initialize domain decomposition after reading the boundary conditions
    ir=0
 #ifdef MPI
    periodic_j_bc = (jbnd == 0)

@@ -60,7 +60,7 @@ m_gpu_meminfo.o: makefile mod_dimensions.o
 m_heatflux.o: m_readinfile.o m_theta_fluxbc_kernel.o makefile mod_dimensions.o
 m_inflow.o: m_create_uvel_shear.o m_readinfile.o makefile mod_dimensions.o
 m_inflow_turbulence_compute.o: m_pseudo2D.o m_readinfile.o m_tecfld.o makefile
-m_inflow_turbulence_forcing_kernel.o: makefile mod_dimensions.o
+m_inflow_turbulence_forcing_kernel.o: m_inflow_turbulence_init.o makefile mod_dimensions.o
 m_inflow_turbulence_forcing.o: m_inflow_turbulence_forcing_kernel.o m_inflow_turbulence_init.o m_readinfile.o m_wtime.o makefile mod_dimensions.o
 m_inflow_turbulence_init.o: m_mpi_decomp_init.o m_readinfile.o makefile mod_dimensions.o
 m_inflow_turbulence_update.o: m_inflow_turbulence_compute.o m_inflow_turbulence_init.o m_mpi_decomp_init.o makefile mod_dimensions.o
@@ -91,11 +91,11 @@ m_printdefines.o: makefile
 m_pseudo2D.o: makefile mod_fftw3.o
 m_read_bathymetry.o: makefile mod_dimensions.o
 m_readinfile.o: m_mkinfile.o m_mpi_decomp_init.o makefile mod_dimensions.o
-m_readrestart.o: m_mpi_decomp_init.o m_readinfile.o makefile mod_D3Q27setup.o mod_dimensions.o mod_turbines.o
+m_readrestart.o: m_inflow_turbulence_init.o m_mpi_decomp_init.o m_readinfile.o makefile mod_D3Q27setup.o mod_dimensions.o mod_turbines.o
 m_regularization_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
 m_regularization.o: m_readinfile.o m_regularization_kernel.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o
 m_rhotest.o: makefile mod_D3Q27setup.o mod_dimensions.o
-m_saverestart.o: m_mpi_decomp_init.o m_readinfile.o makefile mod_D3Q27setup.o mod_dimensions.o mod_turbines.o
+m_saverestart.o: m_inflow_turbulence_init.o m_mpi_decomp_init.o m_readinfile.o makefile mod_D3Q27setup.o mod_dimensions.o mod_turbines.o
 m_save_uvw.o: m_readinfile.o makefile mod_dimensions.o
 m_seedmanagement.o: m_set_random_seed3.o makefile
 m_set_random_seed3.o: makefile

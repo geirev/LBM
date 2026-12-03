@@ -251,7 +251,7 @@ mpi_pack_jplane	m_mpi_pack_jplane.F90	4;"	s
 mpi_unpack_jplane	m_mpi_unpack_jplane.F90	4;"	s
 netcdfout	m_netcdfout.F90	4;"	s
 next_substring	m_string.F90	40;"	s
-perimeter_s_to_j	m_inflow_turbulence_update.F90	219;"	s
+perimeter_s_to_j	m_inflow_turbulence_update.F90	231;"	s
 phi_components	m_turbine_smearing_correction.F90	355;"	s
 plt_complete_sb	m_tecplot.F90	106;"	s
 plt_count_var_sb	m_tecplot.F90	270;"	s
@@ -272,7 +272,7 @@ pseudo2D	m_pseudo2D.F90	3;"	s
 read_bathymetry	m_read_bathymetry.F90	3;"	s
 read_integer_parameter	mod_turbine_def.F90	382;"	s
 read_real_parameter	mod_turbine_def.F90	353;"	s
-readinfile	m_readinfile.F90	138;"	s
+readinfile	m_readinfile.F90	139;"	s
 readrestart	m_readrestart.F90	65;"	s
 regularization	m_regularization.F90	4;"	s
 regularization_kernel	m_regularization_kernel.F90	4;"	s

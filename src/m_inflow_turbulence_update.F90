@@ -32,6 +32,11 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
 
 #ifdef MPI
    integer :: ierr,r,jg,joff,np,idx,total
+#ifdef DOUBLE_PRECISION
+   integer, parameter :: mpi_rtype = MPI_DOUBLE_PRECISION
+#else
+   integer, parameter :: mpi_rtype = MPI_REAL
+#endif
    integer, allocatable :: counts(:),displs(:)
    real, allocatable :: ubuf(:),vbuf(:),wbuf(:),rbuf(:)
 #endif
@@ -48,6 +53,13 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
 
    allocate(uu_g(ns,nz,0:nrturb),vv_g(ns,nz,0:nrturb))
    allocate(ww_g(ns,nz,0:nrturb),rr_g(ns,nz,0:nrturb))
+
+   if (.not.lfirst) then
+      uu_g(:,:,nrturb)=uu(:,:,nrturb)
+      vv_g(:,:,nrturb)=vv(:,:,nrturb)
+      ww_g(:,:,nrturb)=ww(:,:,nrturb)
+      rr_g(:,:,nrturb)=rr(:,:,nrturb)
+   endif
 
    call inflow_turbulence_compute( &
       uu_g,vv_g,ww_g,rr_g,ns,nz,nrturb,lfirst)
@@ -114,14 +126,14 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
          allocate(ubuf(1),vbuf(1),wbuf(1),rbuf(1))
       endif
 
-      call MPI_Gatherv(uu(1,1,nrturb),counts(mpi_rank),MPI_REAL, &
-                       ubuf,counts,displs,MPI_REAL,0,MPI_COMM_WORLD,ierr)
-      call MPI_Gatherv(vv(1,1,nrturb),counts(mpi_rank),MPI_REAL, &
-                       vbuf,counts,displs,MPI_REAL,0,MPI_COMM_WORLD,ierr)
-      call MPI_Gatherv(ww(1,1,nrturb),counts(mpi_rank),MPI_REAL, &
-                       wbuf,counts,displs,MPI_REAL,0,MPI_COMM_WORLD,ierr)
-      call MPI_Gatherv(rr(1,1,nrturb),counts(mpi_rank),MPI_REAL, &
-                       rbuf,counts,displs,MPI_REAL,0,MPI_COMM_WORLD,ierr)
+      call MPI_Gatherv(uu(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
+                       ubuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+      call MPI_Gatherv(vv(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
+                       vbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+      call MPI_Gatherv(ww(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
+                       wbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+      call MPI_Gatherv(rr(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
+                       rbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
 
       if (mpi_rank == 0) then
          ! Undo the rank-wise packing.  Within each rank the local
@@ -197,14 +209,14 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
       allocate(ubuf(1),vbuf(1),wbuf(1),rbuf(1))
    endif
 
-   call MPI_Scatterv(ubuf,counts,displs,MPI_REAL, &
-                     uu,counts(mpi_rank),MPI_REAL,0,MPI_COMM_WORLD,ierr)
-   call MPI_Scatterv(vbuf,counts,displs,MPI_REAL, &
-                     vv,counts(mpi_rank),MPI_REAL,0,MPI_COMM_WORLD,ierr)
-   call MPI_Scatterv(wbuf,counts,displs,MPI_REAL, &
-                     ww,counts(mpi_rank),MPI_REAL,0,MPI_COMM_WORLD,ierr)
-   call MPI_Scatterv(rbuf,counts,displs,MPI_REAL, &
-                     rr,counts(mpi_rank),MPI_REAL,0,MPI_COMM_WORLD,ierr)
+   call MPI_Scatterv(ubuf,counts,displs,mpi_rtype, &
+                     uu,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+   call MPI_Scatterv(vbuf,counts,displs,mpi_rtype, &
+                     vv,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+   call MPI_Scatterv(wbuf,counts,displs,mpi_rtype, &
+                     ww,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+   call MPI_Scatterv(rbuf,counts,displs,mpi_rtype, &
+                     rr,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
 
    deallocate(ubuf,vbuf,wbuf,rbuf,counts,displs)
 

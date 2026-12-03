@@ -22,6 +22,7 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
    dx=p2l%length
    dy=p2l%length
 
+   turb_length=6.0*dx
    cor1=turb_length/sqrt(3.0)
    cor2=turb_length/sqrt(3.0)
 
@@ -39,6 +40,7 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
       n0=0
       nn=1
    else
+      ! The caller supplies the previous block's final slice as the AR(1) state.
       n0=1
       nn=0
       uu(:,:,0)=uu(:,:,nrturb)

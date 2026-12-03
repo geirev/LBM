@@ -197,7 +197,12 @@ program LatticeBoltzmann
       call turbine_def(trim(turbname))
       call turbine_initialize()
    endif
-   if (inflowturbulence)   call inflow_turbulence_init()
+   if (inflowturbulence) then
+      call inflow_turbulence_init()
+   else
+      allocate(uu(0,nz,0:nrturb),vv(0,nz,0:nrturb))
+      allocate(ww(0,nz,0:nrturb),rr(0,nz,0:nrturb))
+   endif
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Including solid bodies like cylinder and urban city as blanking of grid cells
@@ -430,8 +435,8 @@ program LatticeBoltzmann
       call cpufinish(15)
 
 ! Updating input turbulence matrix
-      if (mod(it, nrturb) == 0 .and. it > 1 .and. inflowturbulence ) then
-         call inflow_turbulence_update(uu,vv,ww,rr,nrturb,.false.)
+      if (inflowturbulence) then
+         if (mod(it,nrturb) == 0) call inflow_turbulence_update(uu,vv,ww,rr,nrturb,.false.)
       endif
 
 ! Save restart file

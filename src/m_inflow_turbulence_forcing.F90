@@ -6,11 +6,11 @@ subroutine inflow_turbulence_forcing( &
 
    use mod_dimensions, only : nx,ny,nz
    use m_inflow_turbulence_init, only : &
-      nturb_perim,iturb_i,iturb_j,iturb_face,uu,vv,ww
+      nturb_perim,iturb_i,iturb_j,iturb_s,iturb_face,uu,vv,ww
 #ifdef _CUDA
    use m_readinfile, only : nty,ntz
 #endif
-   use m_readinfile, only : ibnd,jbnd
+   use m_readinfile, only : ibnd,jbnd,damp_oblique_inflow
    use m_inflow_turbulence_forcing_kernel
    use m_wtime
 
@@ -35,8 +35,9 @@ subroutine inflow_turbulence_forcing( &
 
    integer, parameter :: icpu=3
 
-   call cpustart()
+   if (nturb_perim == 0) return
    if (ibnd /= 1 .and. jbnd /= 1) return
+   call cpustart()
 
    lit=mod(it,nrturb)
    if (lit == 0) lit=nrturb
@@ -53,8 +54,8 @@ subroutine inflow_turbulence_forcing( &
       <<<dim3(bx,by,1),dim3(tx,ty,1)>>> &
 #endif
       (external_forcing,rho,uu,vv,ww, &
-       iturb_i,iturb_j,iturb_face,nturb_perim,nrturb, &
-       ampl,udir,lit,ibnd,jbnd)
+       iturb_i,iturb_j,iturb_s,iturb_face,nturb_perim,nrturb, &
+       ampl,udir,lit,ibnd,jbnd,damp_oblique_inflow)
 
    call cpufinish(icpu)
 

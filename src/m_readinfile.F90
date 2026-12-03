@@ -37,6 +37,7 @@ module m_readinfile
 !  Inflow
 !===============================================================================
 
+   logical  damp_oblique_inflow! Damp oblique turbulence inflow
    logical  inflowturbulence   ! Add smooth pseudo-random inflow perturbations
    integer  nrturb             ! Number of precomputed turbulence batches
    real     timecor            ! Time correlation of turbulence forcing fields
@@ -341,11 +342,10 @@ subroutine readinfile()
       'wind profile, wallmodel, zref,z0 = ',wind_profile,wall_model,zref,z0
 
    timecor=0.98
-   turb_length=30.0       ! [m]
-   read(10,*,err=100,end=100) inflowturbulence,turbulence_ampl,nrturb
-   if (report_input) print '(a,tr7,l1,tr2,g13.5,tr2,i5)', &
+   read(10,*,err=100,end=100) inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow
+   if (report_input) print '(a,tr7,l1,tr2,g13.5,tr2,i5,tr2,l1)', &
       'inflowturbulence  = ', &
-      inflowturbulence,turbulence_ampl,nrturb
+      inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow
 
 
 !-------------------------------------------------------------------------------

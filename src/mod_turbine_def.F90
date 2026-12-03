@@ -411,7 +411,6 @@ subroutine turbine_read_foils()
    integer :: ic
 
    do ic = 1, nrchords
-      write(*,*) 'Reading foil ', ic, ': ', trim(foilfile(ic))
       call turbine_read_foil_file(trim(foilfile(ic)), ic)
    end do
 
@@ -496,7 +495,7 @@ subroutine turbine_read_foil_file(foilfile, ic)
    end if
 
    nrang_h(ic) = n
-   write(*,'(A,A,A,I4)') 'Read ', trim(filename), ': ', n
+!   write(*,'(A,A,A,I4)') 'Read ', trim(filename), ': ', n
 
 end subroutine turbine_read_foil_file
 end module mod_turbine_def

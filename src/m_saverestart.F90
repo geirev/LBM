@@ -64,6 +64,7 @@ end subroutine allocerror
 
 subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
 
+   use m_inflow_turbulence_init, only : nturb_perim, iturb_pos
    use mod_dimensions
    use mod_turbines,   only : turbines
    use mod_D3Q27setup, only : nl
@@ -79,10 +80,10 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
    integer, intent(in) :: it
 
    real, intent(in) :: f(nl,0:nx+1,0:ny+1,0:nz+1)
-   real, intent(in) :: uu(ny,nz,0:nrturb)
-   real, intent(in) :: vv(ny,nz,0:nrturb)
-   real, intent(in) :: ww(ny,nz,0:nrturb)
-   real, intent(in) :: rr(ny,nz,0:nrturb)
+   real, intent(in) :: uu(nturb_perim,nz,0:nrturb)
+   real, intent(in) :: vv(nturb_perim,nz,0:nrturb)
+   real, intent(in) :: ww(nturb_perim,nz,0:nrturb)
+   real, intent(in) :: rr(nturb_perim,nz,0:nrturb)
    real, intent(in) :: pottemp(:,:,:)
    real, intent(in) :: tracer(:,:,:,:)
 
@@ -104,6 +105,8 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
    real, allocatable :: pottemp_h(:,:,:)
 #endif
 
+   integer, parameter :: turbulence_format = -20261202
+   integer :: turbulence_header(9)
    integer :: iunit
    integer :: ir
    integer :: ios
@@ -152,11 +155,14 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
 !=======================================================================
 ! Inflow turbulence
 !
-! record 1 : ny, nz, nrturb
+! record 1 : format tag, tile perimeter size, nz, nrturb, grid, offset, precision
 ! record 2 : uu, vv, ww, rr
 !=======================================================================
 
    if (inflowturbulence) then
+
+      turbulence_header = [turbulence_format,nturb_perim,nz,nrturb, &
+                           nx,ny,nyg,iturb_pos,storage_size(0.0)]
 
       prefix = 'turbulence'
 
@@ -172,7 +178,7 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
       if (ios /= 0) &
          call ioserror(ios,ir,'opening turbulence restart',fname,iomsg)
 
-      write(iunit,iostat=ios,iomsg=iomsg) ny,nz,nrturb
+      write(iunit,iostat=ios,iomsg=iomsg) turbulence_header
 
       if (ios /= 0) &
          call ioserror(ios,ir,'writing turbulence header', &
@@ -180,19 +186,19 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
 
 #ifdef _CUDA
 
-      allocate(uu_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(uu_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating uu_h',errmsg)
 
-      allocate(vv_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(vv_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating vv_h',errmsg)
 
-      allocate(ww_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(ww_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating ww_h',errmsg)
 
-      allocate(rr_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(rr_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating rr_h',errmsg)
 

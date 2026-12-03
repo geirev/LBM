@@ -64,6 +64,7 @@ end subroutine allocerror
 
 subroutine readrestart(it,f,uu,vv,ww,rr,pottemp,tracer)
 
+   use m_inflow_turbulence_init, only : nturb_perim, iturb_pos
    use mod_dimensions
    use mod_D3Q27setup, only : nl
    use m_readinfile, only : inflowturbulence, nturbines, nrturb, iablvisc
@@ -78,10 +79,10 @@ subroutine readrestart(it,f,uu,vv,ww,rr,pottemp,tracer)
    integer, intent(in) :: it
 
    real, intent(out) :: f(nl,0:nx+1,0:ny+1,0:nz+1)
-   real, intent(out) :: uu(ny,nz,0:nrturb)
-   real, intent(out) :: vv(ny,nz,0:nrturb)
-   real, intent(out) :: ww(ny,nz,0:nrturb)
-   real, intent(out) :: rr(ny,nz,0:nrturb)
+   real, intent(out) :: uu(nturb_perim,nz,0:nrturb)
+   real, intent(out) :: vv(nturb_perim,nz,0:nrturb)
+   real, intent(out) :: ww(nturb_perim,nz,0:nrturb)
+   real, intent(out) :: rr(nturb_perim,nz,0:nrturb)
    real, intent(out) :: tracer(:,:,:,:)
    real, intent(out) :: pottemp(:,:,:)
 
@@ -106,6 +107,8 @@ subroutine readrestart(it,f,uu,vv,ww,rr,pottemp,tracer)
    logical :: ex
 
    integer :: i,j,k,l,n
+   integer, parameter :: turbulence_format = -20261202
+   integer :: turbulence_header(9), file_header(9)
    integer :: iunit
    integer :: ir
    integer :: ios
@@ -145,11 +148,14 @@ subroutine readrestart(it,f,uu,vv,ww,rr,pottemp,tracer)
 !=======================================================================
 ! Inflow turbulence
 !
-! record 1 : ny, nz, nrturb
+! record 1 : format tag, tile perimeter size, nz, nrturb, grid, offset, precision
 ! record 2 : uu, vv, ww, rr
 !=======================================================================
 
    if (inflowturbulence) then
+
+      turbulence_header = [turbulence_format,nturb_perim,nz,nrturb, &
+                           nx,ny,nyg,iturb_pos,storage_size(0.0)]
 
       prefix = 'turbulence'
 
@@ -173,20 +179,20 @@ subroutine readrestart(it,f,uu,vv,ww,rr,pottemp,tracer)
       if (ios /= 0) &
          call ioserror(ios,ir,'opening turbulence restart',fname,iomsg)
 
-      read(iunit,iostat=ios,iomsg=iomsg) j,k,l
+      read(iunit,iostat=ios,iomsg=iomsg) file_header
 
       if (ios /= 0) &
-         call ioserror(ios,ir,'reading turbulence header', &
+         call ioserror(ios,ir,'reading perimeter turbulence header (legacy files are incompatible)', &
                        fname,iomsg,iunit)
 
-      if ((j /= ny) .or. (k /= nz) .or. (l /= nrturb)) then
+      if (any(file_header /= turbulence_header)) then
          print *
          print *, '============================================================'
          print *, 'readrestart: incompatible turbulence restart dimensions'
          print *, 'rank      : ', ir
          print *, 'file      : ', trim(fname)
-         print *, 'file      : ', j,k,l
-         print *, 'current   : ', ny,nz,nrturb
+         print *, 'file      : ', file_header
+         print *, 'current   : ', turbulence_header
          print *, '============================================================'
          print *
          close(iunit)
@@ -195,19 +201,19 @@ subroutine readrestart(it,f,uu,vv,ww,rr,pottemp,tracer)
 
 #ifdef _CUDA
 
-      allocate(uu_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(uu_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating uu_h',errmsg)
 
-      allocate(vv_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(vv_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating vv_h',errmsg)
 
-      allocate(ww_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(ww_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating ww_h',errmsg)
 
-      allocate(rr_h(ny,nz,0:nrturb),stat=istat,errmsg=errmsg)
+      allocate(rr_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating rr_h',errmsg)
 

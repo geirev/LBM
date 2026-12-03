@@ -3,7 +3,7 @@ contains
 subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
    use m_pseudo2D
    use m_tecfld
-   use m_readinfile, only : p2l,timecor, turb_length
+   use m_readinfile, only : p2l,uini
    implicit none
    integer, intent(in) :: ny_here,nz,nrturb
    logical, intent(in) :: lfirst
@@ -12,6 +12,8 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
    real, intent(inout) :: ww(ny_here,nz,0:nrturb)
    real, intent(inout) :: rr(ny_here,nz,0:nrturb)
    real :: cor1, cor2
+   real :: hub_speed, streamwise_length, timecor, innovation_weight
+   real, parameter :: streamwise_cells=5.3
    real :: dx, dy, dir=0.0
    integer :: i,j,k
    real :: aveu,avev,avew,aver,varu,varv,varw,varr
@@ -22,9 +24,17 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
    dx=p2l%length
    dy=p2l%length
 
-   turb_length=6.0*dx
-   cor1=turb_length/sqrt(3.0)
-   cor2=turb_length/sqrt(3.0)
+! Divide the Gaussian variogram's practical range (5% correlation)
+! by sqrt(3) to get the e-folding length expected by pseudo2D.
+   cor1=10.0*dx/sqrt(3.0)
+   cor2=10.0*dx/sqrt(3.0)
+
+   ! readinfile converts the reference (hub-height) speed to lattice units.
+   ! Choose a fixed streamwise e-folding length in grid cells.
+   hub_speed=abs(uini)*p2l%vel
+   streamwise_length=streamwise_cells*dx
+   timecor=exp(-hub_speed*p2l%time/streamwise_length)
+   innovation_weight=sqrt(1.0-timecor**2)
 
    if (cor1 < 3.0*dx .or. cor1 > 100.0*dx) then
       print *,'WARNING: turbulence correlation length poorly scaled'
@@ -37,6 +47,8 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
 
 
    if (lfirst) then
+      print '(a,f9.6,a,f9.3,a)', '   AR(1) timecor = ',timecor, &
+         ' at reference wind speed ',hub_speed,' m/s'
       n0=0
       nn=1
    else
@@ -63,10 +75,10 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
    call pseudo2d(rr(:,:,n0:nrturb),ny_here,nz,nrturb+nn,cor1,cor2,dx,dy,n1,n2,dir,.false.)
 
    do i=1,nrturb
-      uu(:,:,i)=timecor*uu(:,:,i-1)+sqrt(1.0-timecor**2)*uu(:,:,i)
-      vv(:,:,i)=timecor*vv(:,:,i-1)+sqrt(1.0-timecor**2)*vv(:,:,i)
-      ww(:,:,i)=timecor*ww(:,:,i-1)+sqrt(1.0-timecor**2)*ww(:,:,i)
-      rr(:,:,i)=timecor*rr(:,:,i-1)+sqrt(1.0-timecor**2)*rr(:,:,i)
+      uu(:,:,i)=timecor*uu(:,:,i-1)+innovation_weight*uu(:,:,i)
+      vv(:,:,i)=timecor*vv(:,:,i-1)+innovation_weight*vv(:,:,i)
+      ww(:,:,i)=timecor*ww(:,:,i-1)+innovation_weight*ww(:,:,i)
+      rr(:,:,i)=timecor*rr(:,:,i-1)+innovation_weight*rr(:,:,i)
 
       aveu=sum(uu(:,:,i))/real(ny_here*nz)
       avev=sum(vv(:,:,i))/real(ny_here*nz)

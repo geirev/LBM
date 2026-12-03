@@ -32,7 +32,7 @@ open(10,file='infile.in',status='new')
    write(10,'(a)')'# Inflow variables'
    write(10,'(a)')' 8.0 0.0          ! uini, udir      : Inflow wind velocity [m/s], direction in degrees (-45:45)'
    write(10,'(a)')'T T 102.0 2.0e-4  ! wind_profile, wall_model, zref, z0 : wind profile, wall model, ref  height and roughness'
-   write(10,'(a)')' F 0.00005 100 T   ! inflowturbulence amplitude nrturb damp_oblique_inflow'
+   write(10,'(a)')' F 0.00005 100 T F ! turbulence amplitude nrturb normal_speed_weight gaussian_spread'
    write(10,'(a)')'# Physical variables'
    write(10,'(a)')' 0.0000178        ! visckin         : Dimensional kinematic viscosity'
    write(10,'(a)')' 1.225            ! C_rho - Density of air at surface 15C and  101.325 kPa  [kg/m^3] Eq. (7.12)'

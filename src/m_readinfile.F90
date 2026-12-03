@@ -37,11 +37,10 @@ module m_readinfile
 !  Inflow
 !===============================================================================
 
-   logical  damp_oblique_inflow! Damp oblique turbulence inflow
+   logical  damp_oblique_inflow
+   logical  spread_inflow_turbulence
    logical  inflowturbulence   ! Add smooth pseudo-random inflow perturbations
    integer  nrturb             ! Number of precomputed turbulence batches
-   real     timecor            ! Time correlation of turbulence forcing fields
-   real     turb_length        ! Length scales of turbulence forcing fields
    real     turbulence_ampl    ! Amplitude of inflow turbulence
 
    real     uini               ! Initial absolute velocity
@@ -341,11 +340,15 @@ subroutine readinfile()
    if (report_input) print '(a,tr7,2l1,tr2,f10.2,f10.6)', &
       'wind profile, wallmodel, zref,z0 = ',wind_profile,wall_model,zref,z0
 
-   timecor=0.98
-   read(10,*,err=100,end=100) inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow
-   if (report_input) print '(a,tr7,l1,tr2,g13.5,tr2,i5,tr2,l1)', &
-      'inflowturbulence  = ', &
-      inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow
+   read(10,*,err=100,end=100) &
+      inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow,spread_inflow_turbulence
+   if (inflowturbulence .and. nrturb <= 0) then
+      if (report_input) print '(a)','ERROR: nrturb must be positive when inflow turbulence is enabled'
+      goto 200
+   endif
+   if (report_input) print '(a,tr7,l1,tr2,g13.5,tr2,i5,2(tr2,l1))', &
+      'inflowturbulence, amplitude, nrturb, oblique damping, Gaussian spreading = ', &
+      inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow,spread_inflow_turbulence
 
 
 !-------------------------------------------------------------------------------

@@ -34,8 +34,8 @@ module mod_dimensions
    integer, parameter :: nx=1577, ny=477, ntiles=2, nz=40
    integer, parameter :: ntracer=0
 #elif CASE == 7
-   ! Dudgeon, dx=16 m: 861 x 472 (118 per tile) x 25
-   integer, parameter :: nx=861, ny=118, ntiles=4, nz=25
+   ! Dudgeon, dx=15 m: 1051 x 636 x 28
+   integer, parameter :: nx=1051, ny=636, ntiles=1, nz=28
    integer, parameter :: ntracer=0
 #elif CASE == 8
    ! Windfarm big, D=32

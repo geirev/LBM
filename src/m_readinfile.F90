@@ -112,7 +112,7 @@ module m_readinfile
    real     turbrpm           ! Imposed turbine speed [rpm]
    real     tipspeedratio     ! Imposed tip-speed ratio
    real     powerloss         ! Turbine drivetrain/generator power-loss factor
-   real, parameter :: epsilon=2.5     ! Gaussian smearing width
+   real :: epsilon = 0.0            ! Gaussian width in lattice units
 
    real, allocatable :: xpos(:), ypos(:), zpos(:)
    real, allocatable :: yaw(:), tilt(:)
@@ -138,6 +138,7 @@ contains
 subroutine readinfile()
 
    use m_mkinfile
+   use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
 #ifdef MPI
    use mpi
    use m_mpi_decomp_init, only : mpi_rank
@@ -146,7 +147,9 @@ subroutine readinfile()
    implicit none
 
    character(len=1) :: ver
-   logical          :: ex, report_input
+   real :: epsilon_m
+   character(len=160) :: input_error
+   logical          :: ex, report_input, input_open
    integer          :: input_status, all_status
 #ifdef MPI
    integer          :: mpi_ierr
@@ -189,11 +192,12 @@ subroutine readinfile()
    if (report_input) print '(a)', &
       '--------------------------------------------------------------------------------'
 
+   input_error = 'ERROR while reading infile.in'
    open(10,file='infile.in',status='old',action='read',iostat=input_status)
-   if (input_status /= 0) then
-      if (report_input) print '(a)','ERROR: could not open infile.in'
-      input_status = 2
-      goto 300
+   input_open = input_status == 0
+   if (.not. input_open) then
+      input_error = 'ERROR: could not open infile.in'
+      goto 100
    endif
 
 !-------------------------------------------------------------------------------
@@ -281,8 +285,8 @@ subroutine readinfile()
       'nt1               = ',nt1
 
    if (nt1 <= nt0) then
-      if (report_input) print '(a)','ERROR: nt1 must exceed nt0'
-      goto 200
+      input_error = 'ERROR: nt1 must exceed nt0'
+      goto 100
    endif
 
    read(10,*,err=100,end=100) iout
@@ -343,8 +347,8 @@ subroutine readinfile()
    read(10,*,err=100,end=100) &
       inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow,spread_inflow_turbulence
    if (inflowturbulence .and. nrturb <= 0) then
-      if (report_input) print '(a)','ERROR: nrturb must be positive when inflow turbulence is enabled'
-      goto 200
+      input_error = 'ERROR: nrturb must be positive when inflow turbulence is enabled'
+      goto 100
    endif
    if (report_input) print '(a,tr7,l1,tr2,g13.5,tr2,i5,2(tr2,l1))', &
       'inflowturbulence, amplitude, nrturb, oblique damping, Gaussian spreading = ', &
@@ -366,6 +370,10 @@ subroutine readinfile()
       'air density       = ',p2l%rho,' [kg/m^3]'
 
    read(10,*,err=100,end=100) p2l%length
+   if (.not. ieee_is_finite(p2l%length) .or. p2l%length <= 0.0) then
+      input_error = 'ERROR: grid cell size must be finite and positive'
+      goto 100
+   endif
    if (report_input) print '(a,f8.3,a)', &
       'grid cell size    = ',p2l%length,' [m]'
 
@@ -433,8 +441,8 @@ subroutine readinfile()
 
       read(10,*,err=100,end=100) irotorcontrol
       if (irotorcontrol < 0 .or. irotorcontrol > 3) then
-         if (report_input) write(*,*) 'ERROR: irotorcontrol must be 0, 1, 2 or 3'
-         goto 200
+         input_error = 'ERROR: irotorcontrol must be 0, 1, 2 or 3'
+         goto 100
       endif
       if (report_input) print '(a,i8)', 'Rotor control mode = ',irotorcontrol
 
@@ -471,21 +479,37 @@ subroutine readinfile()
          'Tipspeed ratio    = ',tipspeedratio,' []'
 
       if (turbrpm < 0.0) then
-         if (report_input) print '(a)','ERROR: turbrpm must be nonnegative'
-         goto 200
+         input_error = 'ERROR: turbrpm must be nonnegative'
+         goto 100
       endif
       if (irotorcontrol >= 2 .and. tipspeedratio <= 0.0) then
-         if (report_input) print '(a)','ERROR: positive tipspeedratio required for rotor modes 2 and 3'
-         goto 200
+         input_error = 'ERROR: positive tipspeedratio required for rotor modes 2 and 3'
+         goto 100
       endif
 
       read(10,*,err=100,end=100) powerloss
       if (report_input) print '(a,f8.3,a)', &
          'Powerloss factor  = ',powerloss,' []'
 
-      read(10,*,err=100,end=100) use_smearing, use_prandtl
+      input_error = 'ERROR: expected use_smearing, use_prandtl and Gaussian width [m]'
+      read(10,*,err=100,end=100) use_smearing, use_prandtl, epsilon_m
+      input_error = 'ERROR while reading infile.in'
+      if (actuator_model == 1 .and. use_smearing) then
+         input_error = 'ERROR: set use_smearing=F for the rotating actuator disk'
+         goto 100
+      endif
+      if (.not. ieee_is_finite(epsilon_m) .or. epsilon_m <= 0.0) then
+         input_error = 'ERROR: Gaussian width must be finite and positive'
+         goto 100
+      endif
+      epsilon = epsilon_m/p2l%length
       if (report_input) print '(2(a,l1))', &
          'Meyer Forsting smearing = ',use_smearing,' Prandtl tiploss=',use_prandtl
+      if (report_input) print '(a,f10.4,a,f10.4,a)', &
+         'Gaussian width    = ',epsilon_m,' [m], ',epsilon,' [lattice units]'
+      if (report_input .and. epsilon_m < p2l%length) then
+         print '(a)','WARNING: Gaussian width is smaller than one grid cell'
+      endif
 
       read(10,'(a)',err=100,end=100) ver
 
@@ -525,7 +549,8 @@ subroutine readinfile()
             if (report_input) write(*,'(a,2f12.3,a)') &
                'z-range : ',0.0,real(nz)*p2l%length,' [m]'
 
-            goto 200
+            input_error = ''
+            goto 100
 
          endif
 
@@ -537,37 +562,20 @@ subroutine readinfile()
 
    endif
 
-   goto 250
+   goto 110
 
 100 input_status = 1
-   goto 250
-200 input_status = 2
-250 close(10)
+   if (report_input .and. len_trim(input_error) > 0) print '(a)',trim(input_error)
 
-! Every rank must finish with the input file before rank 0 can replace it.
-300 all_status = input_status
+110 if (input_open) close(10)
+
+   all_status = input_status
 #ifdef MPI
    call MPI_Allreduce(input_status, all_status, 1, MPI_INTEGER, MPI_MAX, MPI_COMM_WORLD, mpi_ierr)
 #endif
    if (all_status /= 0) then
-      if (report_input) then
-         if (all_status == 1) then
-            print '(a)','ERROR while reading infile.in'
-            inquire(file='infile_backup.in',exist=ex)
-            if (ex) then
-               print '(a)','infile_backup.in already exists. Edit infile.in and relaunch boltzmann.'
-            else
-               call execute_command_line('mv infile.in infile_backup.in',exitstat=n)
-               if (n == 0) then
-                  call mkinfile()
-                  print '(a)','Saved infile_backup.in and generated a new template infile.in.'
-               else
-                  print '(a)','Could not back up infile.in. Edit it and relaunch boltzmann.'
-               endif
-            endif
-         else if (input_status == 0) then
-            print '(a)','ERROR: another MPI rank could not read or validate infile.in'
-         endif
+      if (report_input .and. input_status == 0) then
+         print '(a)','ERROR: another MPI rank could not read or validate infile.in'
       endif
       call finish_input(.true.)
    endif

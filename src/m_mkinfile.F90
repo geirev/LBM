@@ -57,7 +57,7 @@ open(10,file='infile.in',status='new')
    write(10,'(a)')' 8.95             ! turbrpm         : Initial RPM (mode 0), fixed RPM (mode 1)'
    write(10,'(a)')' 7.55             ! tipspeedratio   : Target TSR, used in modes 2 and 3'
    write(10,'(a)')' 0.93             ! powerloss       : Powerloss factor for turbine drive chain and generator'
-   write(10,'(a)')' T F              ! Smearing Prandtl: Tiploss activation (T F)'
+   write(10,'(a)')' T F 12.5         ! use_smearing, use_prandtl, Gaussian width [m]'
    write(10,'(a)')'# T1'
    write(10,'(a)')' 1 T1 250.0  480.0  90.0  0.0  0.0    ! n, name, xpos, ypos, hubheight, yaw, tilt'
    write(10,'(a)')' 2 T2 250.0  680.0  90.0  0.0  0.0    ! n, name, xpos, ypos, hubheight, yaw, tilt'

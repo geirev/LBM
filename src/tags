@@ -78,7 +78,7 @@ fftw3	mod_fftw3.F90	1;"	a
 fillghosts	m_fillghosts.F90	4;"	s
 find_interval	m_atmospheric_grid.F90	214;"	s
 findunit	m_tecplot.F90	39;"	f
-finish_input	m_readinfile.F90	682;"	s
+finish_input	m_readinfile.F90	690;"	s
 forcings_apply	m_forcings_apply.F90	3;"	s
 forcings_apply_kernel	m_forcings_apply_kernel.F90	5;"	s
 geometry	m_turbine_smearing_correction_gpu.F90	113;"	s

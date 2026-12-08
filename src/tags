@@ -251,7 +251,7 @@ mpi_pack_jplane	m_mpi_pack_jplane.F90	4;"	s
 mpi_unpack_jplane	m_mpi_unpack_jplane.F90	4;"	s
 netcdfout	m_netcdfout.F90	4;"	s
 next_substring	m_string.F90	40;"	s
-perimeter_s_to_j	m_inflow_turbulence_update.F90	231;"	s
+perimeter_s_to_j	m_inflow_turbulence_update.F90	278;"	s
 phi_components	m_turbine_smearing_correction.F90	355;"	s
 plt_complete_sb	m_tecplot.F90	106;"	s
 plt_count_var_sb	m_tecplot.F90	270;"	s

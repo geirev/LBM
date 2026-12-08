@@ -12,6 +12,8 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
 ! Setting lmean=.false. generates random fields with mean approx equal zero for each realization
 ! by setting the first fourier amplitude equal to zero.
 
+   use, intrinsic :: iso_fortran_env, only : output_unit
+   use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
    use mod_fftw3
    implicit none
    logical, intent(in) :: verbose
@@ -42,6 +44,16 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
    logical lm
    real e
 
+   if (verbose) then
+      print *,'pseudo2D: nx,ny,n1,n2,lde = ',nx,ny,n1,n2,lde
+      print *,'pseudo2D: rx,ry,dx,dy,theta = ',rx,ry,dx,dy,theta
+      flush(output_unit)
+   endif
+
+   if (min(nx,ny,n1,n2) < 1) error stop 'pseudo2D: nonpositive grid dimension'
+   if (.not. all(ieee_is_finite([rx,ry,dx,dy,theta]))) &
+      error stop 'pseudo2D: nonfinite correlation length, grid spacing, or angle'
+
    if (lde < 1)    stop 'pseudo2D: error lde < 1'
    if (rx <= 0.0)  stop 'pseudo2D: error, rx <= 0.0'
    if (ry <= 0.0)  stop 'pseudo2D: error, ry <= 0.0'
@@ -59,40 +71,31 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
       lm=.true.   ! default is true
    endif
 
-   if (verbose) then
-      print *,'pseudo2D: nx,ny,n1,n2 = ',nx,ny,n1,n2
-      print *,'pseudo2D: rx,ry       = ',rx,ry
-      print *,'pseudo2D: dx,dy       = ',dx,dy
-   endif
-
    pi2=2.0*pi
-   deltak=pi2**2/(real(n1*n2)*dx*dy)
+   deltak=pi2**2/((real(n1)*real(n2))*dx*dy)
    kappa=pi2/(real(n1)*dx)
    kappa2=kappa**2
    lambda=pi2/(real(n2)*dy)
    lambda2=lambda**2
 
-   allocate(x(0:n1/2,0:n2-1))
-   allocate(y(0:n1-1,0:n2-1))
-#ifdef DOUBLE_PRECISION
-   call dfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
-#else
-   call sfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
-#endif
-
-
 ! computing the coefficients r1, r2, and c
    r1 = sqrt(8.0) / rx
    r2 = sqrt(8.0) / ry
 
+   if (min(r1**2,r2**2) <= tiny(1.0)) &
+      error stop 'pseudo2D: degenerate inverse correlation scale'
+
    summ=0.0
    do p=-n2/2+1,n2/2
    do l=-n1/2+1,n1/2
-      summ=summ+exp(-2.0*(kappa2*real(l*l)/r1**2 + lambda2*real(p*p)/r2**2))
+      if (.not.lm .and. l == 0 .and. p == 0) cycle
+      summ=summ+exp(-2.0*(kappa2*real(l)**2/r1**2 + lambda2*real(p)**2/r2**2))
    enddo
    enddo
 
-   if (.not.lm) summ=summ-1.0   ! Subtract one if mean is not sampled.
+   if (.not. ieee_is_finite(summ) .or. .not. ieee_is_finite(deltak)) &
+      error stop 'pseudo2D: nonfinite spectral normalization'
+   if (deltak*summ <= tiny(1.0)) error stop 'pseudo2D: zero spectral normalization'
 
    c=sqrt(1.0/(deltak*summ))
 
@@ -111,6 +114,16 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
    a12=(a22tmp-a11tmp)*cos(theta*torad)*sin(theta*torad)
 
 
+   allocate(x(0:n1/2,0:n2-1))
+   allocate(y(0:n1-1,0:n2-1))
+   plan=0
+#ifdef DOUBLE_PRECISION
+   call dfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
+#else
+   call sfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
+#endif
+   if (plan == 0) error stop 'pseudo2D: FFTW could not create an inverse transform plan'
+
    allocate(fampl(2,0:n1/2,-n2/2:n2/2))
    allocate(phi(0:n1/2,-n2/2:n2/2))
 
@@ -124,8 +137,8 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
       ! Calculating the wave amplitues
       do p=-n2/2,n2/2
       do l=0,n1/2
-!         e=exp(-(kappa2*real(l*l)/r1**2+lambda2*real(p*p)/r2**2))
-         e=exp(-( a11*kappa2*real(l*l) + 2.0*a12*kappa*lambda*real(l*p) + a22*lambda2*real(p*p) ))
+!         e=exp(-(kappa2*real(l)**2/r1**2+lambda2*real(p)**2/r2**2))
+         e=exp(-( a11*kappa2*real(l)**2 + 2.0*a12*kappa*lambda*real(l)*real(p) + a22*lambda2*real(p)**2 ))
          fampl(1,l,p)=e*cos(phi(l,p))*sqrt(deltak)*c
          fampl(2,l,p)=e*sin(phi(l,p))*sqrt(deltak)*c
       enddo

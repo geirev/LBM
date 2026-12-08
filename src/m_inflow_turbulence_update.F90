@@ -39,6 +39,9 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
 #endif
    integer, allocatable :: counts(:),displs(:)
    real, allocatable :: ubuf(:),vbuf(:),wbuf(:),rbuf(:)
+#ifdef _CUDA
+   real, allocatable :: last_host(:,:), block_host(:,:,:)
+#endif
 #endif
 
    ! Forcing perimeter: iturb_pos=0 is on the boundary fluid nodes.
@@ -126,6 +129,27 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
          allocate(ubuf(1),vbuf(1),wbuf(1),rbuf(1))
       endif
 
+#ifdef _CUDA
+      ! Keep CUDA device arrays out of the MPI Fortran interfaces.
+      allocate(last_host(max(1,nturb_perim),nz))
+      if (nturb_perim > 0) last_host = uu(:,:,nrturb)
+      call MPI_Gatherv(last_host,counts(mpi_rank),mpi_rtype, &
+                       ubuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+
+      if (nturb_perim > 0) last_host = vv(:,:,nrturb)
+      call MPI_Gatherv(last_host,counts(mpi_rank),mpi_rtype, &
+                       vbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+
+      if (nturb_perim > 0) last_host = ww(:,:,nrturb)
+      call MPI_Gatherv(last_host,counts(mpi_rank),mpi_rtype, &
+                       wbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+
+      if (nturb_perim > 0) last_host = rr(:,:,nrturb)
+      call MPI_Gatherv(last_host,counts(mpi_rank),mpi_rtype, &
+                       rbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+
+      deallocate(last_host)
+#else
       call MPI_Gatherv(uu(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
                        ubuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
       call MPI_Gatherv(vv(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
@@ -134,6 +158,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
                        wbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
       call MPI_Gatherv(rr(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
                        rbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
+#endif
 
       if (mpi_rank == 0) then
          ! Undo the rank-wise packing.  Within each rank the local
@@ -209,6 +234,27 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
       allocate(ubuf(1),vbuf(1),wbuf(1),rbuf(1))
    endif
 
+#ifdef _CUDA
+   ! Keep CUDA device arrays out of the MPI Fortran interfaces.
+   allocate(block_host(max(1,nturb_perim),nz,0:nrturb))
+   call MPI_Scatterv(ubuf,counts,displs,mpi_rtype, &
+                     block_host,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+   if (nturb_perim > 0) uu = block_host
+
+   call MPI_Scatterv(vbuf,counts,displs,mpi_rtype, &
+                     block_host,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+   if (nturb_perim > 0) vv = block_host
+
+   call MPI_Scatterv(wbuf,counts,displs,mpi_rtype, &
+                     block_host,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+   if (nturb_perim > 0) ww = block_host
+
+   call MPI_Scatterv(rbuf,counts,displs,mpi_rtype, &
+                     block_host,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+   if (nturb_perim > 0) rr = block_host
+
+   deallocate(block_host)
+#else
    call MPI_Scatterv(ubuf,counts,displs,mpi_rtype, &
                      uu,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
    call MPI_Scatterv(vbuf,counts,displs,mpi_rtype, &
@@ -217,6 +263,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
                      ww,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
    call MPI_Scatterv(rbuf,counts,displs,mpi_rtype, &
                      rr,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
+#endif
 
    deallocate(ubuf,vbuf,wbuf,rbuf,counts,displs)
 

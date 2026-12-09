@@ -10,6 +10,7 @@ program LatticeBoltzmann
    use m_advection_corrector
    use m_heatflux
    use m_buoyancy_forcing
+   use m_coriolis_forcing
    use m_airfoil
    use m_testing
    use m_postcoll
@@ -240,7 +241,7 @@ program LatticeBoltzmann
             tracerA(1,150:160,50:60,0:nz+1)=2.0
       endif
 
-! Initialization if mechanical or full atmospheric boundary layer
+! Initialization of mechanical or full atmospheric boundary layer
       call mechanical_ablvisc(ir)
       if (iablvisc == 2) then
          call abl_initialize(pottempA,ir)
@@ -341,12 +342,16 @@ program LatticeBoltzmann
       if (inflowturbulence) &
          call inflow_turbulence_forcing(external_forcing,rho,turbulence_ampl,udir,it,nrturb)
 
+      if (lcoriolis) &
+         call coriolis_forcing(external_forcing,rho,u,v,uvel)
+
 ! [f1,tau = post collision(f1,rho,u,v,w] (returns post collision density and tau for forcing)
       call postcoll(f1,tau,rho,u,v,w)
       !if (lsponge) call sponge_tau(tau, tau_max, nsponge_i, nsponge_j)
 
 ! [f1 = f1 + external forcing]
-      if (nturbines > 0 .or. iablvisc == 2 .or. wall_model .or. inflowturbulence) &
+      if (nturbines > 0 .or. iablvisc == 2 .or. &
+          wall_model .or. inflowturbulence .or. lcoriolis) &
          call forcings_apply(f1,external_forcing,rho,u,v,w)
 
 ! Bounce back boundary on fixed walls within the fluid

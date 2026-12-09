@@ -130,6 +130,9 @@ module m_readinfile
    integer  istable          ! -1 = unstable, 0 = neutral, 1 = stable
    real     smagorinsky      ! Smagorinsky constant
    integer  iturb
+   logical :: lcoriolis = .false. ! Perturbation Coriolis forcing
+   real    :: latitude  = 53.0    ! Latitude [degrees]
+   real    :: fcor      = 0.0     ! Coriolis parameter [lattice units]
 
 
 contains
@@ -151,6 +154,7 @@ subroutine readinfile()
    character(len=160) :: input_error
    logical          :: ex, report_input, input_open
    integer          :: input_status, all_status
+   integer          :: copy_status, command_status
 #ifdef MPI
    integer          :: mpi_ierr
 #endif
@@ -204,25 +208,25 @@ subroutine readinfile()
 !  Diagnostics and GPU configuration
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) ltiming
+   read(10,*,err=105,end=105) ltiming
    if (report_input) print '(a,tr7,l1)', &
       'ltiming           = ',ltiming
 
-   read(10,*,err=100,end=100) ltesting
+   read(10,*,err=105,end=105) ltesting
    if (report_input) print '(a,tr7,l1)', &
       'ltesting          = ',ltesting
 
-   read(10,*,err=100,end=100) ldump
+   read(10,*,err=105,end=105) ldump
    if (report_input) print '(a,tr7,l1)', &
       'ldump             = ',ldump
 
-   read(10,*,err=100,end=100) ntx,nty,ntz
+   read(10,*,err=105,end=105) ntx,nty,ntz
    if (report_input) print '(a,3i4)', &
       'threads per block = ',ntx,nty,ntz
 
-   read(10,*,err=100,end=100) lmeasurements
+   read(10,*,err=105,end=105) lmeasurements
    if (report_input) print '(a,tr7,l1)', &
       'lmeasurements     = ',lmeasurements
 
@@ -231,21 +235,21 @@ subroutine readinfile()
 !  Numerical model
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) experiment
+   read(10,*,err=105,end=105) experiment
    if (report_input) print '(a,a)', &
       'experiment        = ',trim(experiment)
 
-   read(10,*,err=100,end=100) ibgk
+   read(10,*,err=105,end=105) ibgk
    if (report_input) print '(a,i1)', &
       'BGK order of feq  = ',ibgk
 
-   read(10,*,err=100,end=100) ihrr
+   read(10,*,err=105,end=105) ihrr
    if (report_input) print '(a,i1)', &
       'HRR regularization= ',ihrr
 
-   read(10,*,err=100,end=100) ivreman,smagorinsky
+   read(10,*,err=105,end=105) ivreman,smagorinsky
    if (report_input) print '(a,i1,a,f10.4)', &
       'Vreman mixing     = ',ivreman, &
       ' Smagorinsky=',smagorinsky
@@ -255,32 +259,42 @@ subroutine readinfile()
 !  Atmospheric boundary layer
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) iablvisc
+   read(10,*,err=105,end=105) iablvisc
    if (report_input) print '(a,i1)', &
       'ABL: iablvisc     = ',iablvisc
 
-   read(10,*,err=100,end=100) ablheight
+   read(10,*,err=105,end=105) ablheight
    if (report_input) print '(a,f10.4)', &
       'ABL: ablheight    = ',ablheight
 
-   read(10,*,err=100,end=100) istable
+   read(10,*,err=105,end=105) istable
    if (report_input) print '(a,i3)', &
       'ABL: stability    = ',istable
+
+   read(10,*,err=100,end=100) lcoriolis,latitude
+   if (.not. ieee_is_finite(latitude) .or. &
+       abs(latitude) > 90.0) then
+      input_error = 'ERROR: latitude must be between -90 and 90 degrees'
+      goto 100
+   endif
+   if (report_input) print '(a,l1,a,f8.3)', &
+      'ABL: Coriolis     = ',lcoriolis, &
+      ' Latitude = ',latitude
 
 
 !-------------------------------------------------------------------------------
 !  Timestepping and output
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) nt0
+   read(10,*,err=105,end=105) nt0
    if (report_input) print '(a,i8)', &
       'nt0               = ',nt0
 
-   read(10,*,err=100,end=100) nt1
+   read(10,*,err=105,end=105) nt1
    if (report_input) print '(a,i8)', &
       'nt1               = ',nt1
 
@@ -289,19 +303,19 @@ subroutine readinfile()
       goto 100
    endif
 
-   read(10,*,err=100,end=100) iout
+   read(10,*,err=105,end=105) iout
    if (report_input) print '(a,i8)', &
       'iout              = ',iout
 
-   read(10,*,err=100,end=100) irestart
+   read(10,*,err=105,end=105) irestart
    if (report_input) print '(a,i8)', &
       'irestart          = ',irestart
 
-   read(10,*,err=100,end=100) iprt1,iprt2,dprt
+   read(10,*,err=105,end=105) iprt1,iprt2,dprt
    if (report_input) print '(a,3i8)', &
       'iprt1, iprt2, dprt= ',iprt1,iprt2,dprt
 
-   read(10,*,err=100,end=100) itecout
+   read(10,*,err=105,end=105) itecout
    if (report_input) print '(a,i8)', &
       'itecout           = ',itecout
 
@@ -310,17 +324,17 @@ subroutine readinfile()
 !  Boundary conditions
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) ibnd
+   read(10,*,err=105,end=105) ibnd
    if (report_input) print '(a,i8)', &
       'ibnd              = ',ibnd
 
-   read(10,*,err=100,end=100) jbnd
+   read(10,*,err=105,end=105) jbnd
    if (report_input) print '(a,i8)', &
       'jbnd              = ',jbnd
 
-   read(10,*,err=100,end=100) kbnd
+   read(10,*,err=105,end=105) kbnd
    if (report_input) print '(a,i8)', &
       'kbnd              = ',kbnd
 
@@ -334,17 +348,17 @@ subroutine readinfile()
 !  Inflow
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) uini,udir
+   read(10,*,err=105,end=105) uini,udir
    if (report_input) print '(a,2(f8.3,a))', &
       'inflow (uini,udir)= ',uini,' [m/s]',udir,' [degrees]'
 
-   read(10,*,err=100,end=100) wind_profile,wall_model,zref,z0
+   read(10,*,err=105,end=105) wind_profile,wall_model,zref,z0
    if (report_input) print '(a,tr7,2l1,tr2,f10.2,f10.6)', &
       'wind profile, wallmodel, zref,z0 = ',wind_profile,wall_model,zref,z0
 
-   read(10,*,err=100,end=100) &
+   read(10,*,err=105,end=105) &
       inflowturbulence,turbulence_ampl,nrturb,damp_oblique_inflow,spread_inflow_turbulence
    if (inflowturbulence .and. nrturb <= 0) then
       input_error = 'ERROR: nrturb must be positive when inflow turbulence is enabled'
@@ -359,17 +373,17 @@ subroutine readinfile()
 !  Physical scaling
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) kinevisc
+   read(10,*,err=105,end=105) kinevisc
    if (report_input) print '(a,f8.3,a)', &
       'Kinematic viscos  = ',kinevisc,' [m^2/s]'
 
-   read(10,*,err=100,end=100) p2l%rho
+   read(10,*,err=105,end=105) p2l%rho
    if (report_input) print '(a,f8.3,a)', &
       'air density       = ',p2l%rho,' [kg/m^3]'
 
-   read(10,*,err=100,end=100) p2l%length
+   read(10,*,err=105,end=105) p2l%length
    if (.not. ieee_is_finite(p2l%length) .or. p2l%length <= 0.0) then
       input_error = 'ERROR: grid cell size must be finite and positive'
       goto 100
@@ -377,7 +391,7 @@ subroutine readinfile()
    if (report_input) print '(a,f8.3,a)', &
       'grid cell size    = ',p2l%length,' [m]'
 
-   read(10,*,err=100,end=100) p2l%vel
+   read(10,*,err=105,end=105) p2l%vel
    if (report_input) print '(a,f8.3,a)', &
       'wind velocity     = ',p2l%vel,' [m/s]'
 
@@ -392,17 +406,17 @@ subroutine readinfile()
 !  Averaging
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,'(1x,l1)',err=100,end=100) laveraging
+   read(10,'(1x,l1)',err=105,end=105) laveraging
    if (report_input) print '(a,tr7,l1)', &
       'laveraging        = ',laveraging
 
-   read(10,*,err=100,end=100) avestart
+   read(10,*,err=105,end=105) avestart
    if (report_input) print '(a,i8)', &
       'avestart iteration= ',avestart
 
-   read(10,*,err=100,end=100) avesave
+   read(10,*,err=105,end=105) avesave
    if (report_input) print '(a,i8)', &
       'avesave iteration = ',avesave
 
@@ -411,9 +425,9 @@ subroutine readinfile()
 !  Turbines
 !-------------------------------------------------------------------------------
 
-   read(10,'(a)',err=100,end=100) ver
+   read(10,'(a)',err=105,end=105) ver
 
-   read(10,*,err=100,end=100) nturbines
+   read(10,*,err=105,end=105) nturbines
    if (report_input) print '(a,i8)', &
       'Num of turbines   = ',nturbines
 
@@ -427,54 +441,54 @@ subroutine readinfile()
          tilt(nturbines), &
          turbinename(nturbines))
 
-      read(10,*,err=100,end=100) turbname
+      read(10,*,err=105,end=105) turbname
       if (report_input) print '(a,a)', &
          'Turbine type      = ',trim(turbname)
 
-      read(10,*,err=100,end=100) actuator_model
+      read(10,*,err=105,end=105) actuator_model
       if (report_input) print '(a,i8)', &
          'Actuator model    = ',actuator_model
 
-      read(10,*,err=100,end=100) nazim
+      read(10,*,err=105,end=105) nazim
       if (report_input) print '(a,i8)', &
          'nazim in ADM      = ',nazim
 
-      read(10,*,err=100,end=100) irotorcontrol
+      read(10,*,err=105,end=105) irotorcontrol
       if (irotorcontrol < 0 .or. irotorcontrol > 3) then
          input_error = 'ERROR: irotorcontrol must be 0, 1, 2 or 3'
          goto 100
       endif
       if (report_input) print '(a,i8)', 'Rotor control mode = ',irotorcontrol
 
-      read(10,*,err=100,end=100) localwind
+      read(10,*,err=105,end=105) localwind
       if (report_input) print '(a,i8)', &
          'localwind         = ',localwind
 
-      read(10,*,err=100,end=100) dtcontrol
+      read(10,*,err=105,end=105) dtcontrol
       if (report_input) print '(a,f8.3,a)', &
          'dtcontrol         = ',dtcontrol,' [s]'
 
-      read(10,*,err=100,end=100) yawrate_max
+      read(10,*,err=105,end=105) yawrate_max
       if (report_input) print '(a,f8.3,a)', &
          'yawrate_max       = ',yawrate_max,' [deg/s]'
 
-      read(10,*,err=100,end=100) yaw_deadband
+      read(10,*,err=105,end=105) yaw_deadband
       if (report_input) print '(a,f8.3,a)', &
          'yaw_deadband      = ',yaw_deadband,' [deg]'
 
-      read(10,*,err=100,end=100) filter_time
+      read(10,*,err=105,end=105) filter_time
       if (report_input) print '(a,f8.3,a)', &
          'filter_time       = ',filter_time,' [s]'
 
-      read(10,*,err=100,end=100) pitchangle
+      read(10,*,err=105,end=105) pitchangle
       if (report_input) print '(a,f8.3,a)', &
          'Pitch angle       = ',pitchangle,' [deg]'
 
-      read(10,*,err=100,end=100) turbrpm
+      read(10,*,err=105,end=105) turbrpm
       if (report_input) print '(a,f8.3,a)', &
          'RPM for act.line  = ',turbrpm,' [rotations/min]'
 
-      read(10,*,err=100,end=100) tipspeedratio
+      read(10,*,err=105,end=105) tipspeedratio
       if (report_input) print '(a,f8.3,a)', &
          'Tipspeed ratio    = ',tipspeedratio,' []'
 
@@ -487,12 +501,13 @@ subroutine readinfile()
          goto 100
       endif
 
-      read(10,*,err=100,end=100) powerloss
+      read(10,*,err=105,end=105) powerloss
       if (report_input) print '(a,f8.3,a)', &
          'Powerloss factor  = ',powerloss,' []'
 
+      epsilon_m = 0.0
       input_error = 'ERROR: expected use_smearing, use_prandtl and Gaussian width [m]'
-      read(10,*,err=100,end=100) use_smearing, use_prandtl, epsilon_m
+      read(10,*,err=105,end=105) use_smearing, use_prandtl, epsilon_m
       input_error = 'ERROR while reading infile.in'
       if (actuator_model == 1 .and. use_smearing) then
          input_error = 'ERROR: set use_smearing=F for the rotating actuator disk'
@@ -507,15 +522,16 @@ subroutine readinfile()
          'Meyer Forsting smearing = ',use_smearing,' Prandtl tiploss=',use_prandtl
       if (report_input) print '(a,f10.4,a,f10.4,a)', &
          'Gaussian width    = ',epsilon_m,' [m], ',epsilon,' [lattice units]'
+
       if (report_input .and. epsilon_m < p2l%length) then
          print '(a)','WARNING: Gaussian width is smaller than one grid cell'
       endif
 
-      read(10,'(a)',err=100,end=100) ver
+      read(10,'(a)',err=105,end=105) ver
 
       do n=1,nturbines
 
-         read(10,*,err=100,end=100) &
+         read(10,*,err=105,end=105) &
             iturb,turbinename(n), &
             xpos(n),ypos(n),zpos(n),yaw(n),tilt(n)
 
@@ -564,8 +580,12 @@ subroutine readinfile()
 
    goto 110
 
-100 input_status = 1
-   if (report_input .and. len_trim(input_error) > 0) print '(a)',trim(input_error)
+100 input_status = 2
+   goto 106
+
+105 input_status = 1
+
+106 if (report_input .and. len_trim(input_error) > 0) print '(a)',trim(input_error)
 
 110 if (input_open) close(10)
 
@@ -576,6 +596,19 @@ subroutine readinfile()
    if (all_status /= 0) then
       if (report_input .and. input_status == 0) then
          print '(a)','ERROR: another MPI rank could not read or validate infile.in'
+      endif
+      if (report_input .and. all_status == 1) then
+         print '(a)','Backing up infile.in to infile.orig.....'
+         copy_status = 1
+         call execute_command_line('cp -- infile.in infile.orig', &
+            exitstat=copy_status,cmdstat=command_status)
+         if (command_status == 0 .and. copy_status == 0) then
+            print '(a)','Generating new template infile.in.....'
+            call mkinfile()
+            print '(a)','Please edit infile.in and relaunch boltzmann'
+         else
+            print '(a)','ERROR: backup failed; infile.in has not been replaced'
+         endif
       endif
       call finish_input(.true.)
    endif
@@ -606,6 +639,17 @@ subroutine readinfile()
 
    if (report_input) print '(a,f12.4,a)', &
       'p2l%visc   = ',p2l%visc,' [m^2/s]'
+
+   fcor = 0.0
+   if (lcoriolis) then
+      fcor = 2.0*7.292115e-5 * &
+             sin(latitude*acos(-1.0)/180.0)
+      if (report_input) print '(a,es14.6,a)', &
+         'Coriolis parameter = ',fcor,' [1/s]'
+      fcor = fcor*p2l%time
+      if (report_input) print '(a,es14.6,a)', &
+         'Coriolis parameter = ',fcor,' [lattice units]'
+   endif
 
    if (report_input) print *
 

@@ -42,6 +42,8 @@ F90SOURCE = \
 	m_compute_f_kernel.F90 \
 	m_compute_fneq.F90 \
 	m_compute_fneq_kernel.F90 \
+	m_coriolis_forcing.F90 \
+	m_coriolis_forcing_kernel.F90 \
 	m_create_uvel_shear.F90 \
 	m_cube.F90 \
 	m_cylinder.F90 \

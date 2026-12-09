@@ -26,7 +26,9 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
 #endif
 
    integer :: i0,i1,j0g,j1g,ns
-   integer :: p,k,it,s
+#ifdef MPI
+   integer :: k,it,s
+#endif
 
    real, allocatable :: uu_g(:,:,:),vv_g(:,:,:),ww_g(:,:,:),rr_g(:,:,:)
 
@@ -67,16 +69,13 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    call inflow_turbulence_compute( &
       uu_g,vv_g,ww_g,rr_g,ns,nz,nrturb,lfirst)
 
-   do it=0,nrturb
-   do k=1,nz
-   do p=1,nturb_perim
-      uu(p,k,it)=uu_g(p,k,it)
-      vv(p,k,it)=vv_g(p,k,it)
-      ww(p,k,it)=ww_g(p,k,it)
-      rr(p,k,it)=rr_g(p,k,it)
-   enddo
-   enddo
-   enddo
+   ! The single tile owns the entire perimeter in the same order.
+   ! Use contiguous copies, including one host-to-device copy per field
+   ! in a CUDA build.
+   uu=uu_g
+   vv=vv_g
+   ww=ww_g
+   rr=rr_g
 
    deallocate(uu_g,vv_g,ww_g,rr_g)
 

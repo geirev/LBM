@@ -51,6 +51,8 @@ compute_f	m_compute_f.F90	4;"	s
 compute_f_kernel	m_compute_f_kernel.F90	4;"	s
 compute_fneq	m_compute_fneq.F90	4;"	s
 compute_fneq_kernel	m_compute_fneq_kernel.F90	4;"	s
+coriolis_forcing	m_coriolis_forcing.F90	4;"	s
+coriolis_forcing_kernel	m_coriolis_forcing_kernel.F90	5;"	s
 count_substring	m_string.F90	67;"	s
 cpufinish	m_wtime.F90	28;"	s
 cpuprint	m_wtime.F90	57;"	s
@@ -78,7 +80,7 @@ fftw3	mod_fftw3.F90	1;"	a
 fillghosts	m_fillghosts.F90	4;"	s
 find_interval	m_atmospheric_grid.F90	214;"	s
 findunit	m_tecplot.F90	39;"	f
-finish_input	m_readinfile.F90	690;"	s
+finish_input	m_readinfile.F90	734;"	s
 forcings_apply	m_forcings_apply.F90	3;"	s
 forcings_apply_kernel	m_forcings_apply_kernel.F90	5;"	s
 geometry	m_turbine_smearing_correction_gpu.F90	113;"	s
@@ -142,6 +144,8 @@ m_compute_f	m_compute_f.F90	1;"	m
 m_compute_f_kernel	m_compute_f_kernel.F90	1;"	m
 m_compute_fneq	m_compute_fneq.F90	1;"	m
 m_compute_fneq_kernel	m_compute_fneq_kernel.F90	1;"	m
+m_coriolis_forcing	m_coriolis_forcing.F90	1;"	m
+m_coriolis_forcing_kernel	m_coriolis_forcing_kernel.F90	1;"	m
 m_create_uvel_shear	m_create_uvel_shear.F90	1;"	m
 m_cube	m_cube.F90	1;"	m
 m_cylinder	m_cylinder.F90	1;"	m
@@ -251,7 +255,7 @@ mpi_pack_jplane	m_mpi_pack_jplane.F90	4;"	s
 mpi_unpack_jplane	m_mpi_unpack_jplane.F90	4;"	s
 netcdfout	m_netcdfout.F90	4;"	s
 next_substring	m_string.F90	40;"	s
-perimeter_s_to_j	m_inflow_turbulence_update.F90	278;"	s
+perimeter_s_to_j	m_inflow_turbulence_update.F90	277;"	s
 phi_components	m_turbine_smearing_correction.F90	355;"	s
 plt_complete_sb	m_tecplot.F90	106;"	s
 plt_count_var_sb	m_tecplot.F90	270;"	s
@@ -272,7 +276,7 @@ pseudo2D	m_pseudo2D.F90	3;"	s
 read_bathymetry	m_read_bathymetry.F90	3;"	s
 read_integer_parameter	mod_turbine_def.F90	382;"	s
 read_real_parameter	mod_turbine_def.F90	353;"	s
-readinfile	m_readinfile.F90	138;"	s
+readinfile	m_readinfile.F90	141;"	s
 readrestart	m_readrestart.F90	65;"	s
 regularization	m_regularization.F90	4;"	s
 regularization_kernel	m_regularization_kernel.F90	4;"	s

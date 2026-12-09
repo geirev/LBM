@@ -90,7 +90,7 @@ subroutine cpuprint()
        'turbine_deposit',     & ! 24
        'MPI halo communication', & ! 25
        'Sponge tau',          & ! 26
-       '---------',           & ! 27
+       'Coriolis forcing',    & ! 27
        'buoyancy force',      & ! 28
        '---------',           & ! 29
        'tracer']                ! 30

@@ -18,6 +18,7 @@ open(10,file='infile.in',status='new')
    write(10,'(a)')' 0                ! iablvisc        : mode for ABL (0-none, 1-mechanical layer, 2-buoyancy scheme)'
    write(10,'(a)')' 400.0            ! ablheight       : height of ABL in meters'
    write(10,'(a)')' 1                ! istable         : Stability of ABL when iablvisc=2 (1=stable, 0=netural, -1=unstable)'
+   write(10,'(a)')' F 53.0           ! lcoriolis latitude : Perturbation Coriolis forcing, latitude [deg]'
    write(10,'(a)')'# Time stepping and outputs'
    write(10,'(a)')' 00000            ! nt0             : First timestep'
    write(10,'(a)')' 1000             ! nt1             : Final timestep'

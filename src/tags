@@ -59,7 +59,7 @@ cpuprint	m_wtime.F90	57;"	s
 cpustart	m_wtime.F90	18;"	s
 create_uvel_shear	m_create_uvel_shear.F90	3;"	s
 cube	m_cube.F90	3;"	s
-cuda_smearing_available	m_turbine_smearing_forces.F90	223;"	f
+cuda_smearing_available	m_turbine_smearing_forces.F90	160;"	f
 cylinder	m_cylinder.F90	3;"	s
 D3Q27setup	mod_D3Q27setup.F90	1;"	a
 decode_closed	m_boundarycond.F90	232;"	s
@@ -337,12 +337,13 @@ turbine_read_error	mod_turbine_def.F90	334;"	s
 turbine_read_foil_file	mod_turbine_def.F90	422;"	s
 turbine_read_foils	mod_turbine_def.F90	407;"	s
 turbine_rotor_basis	m_turbine_rotor_basis.F90	12;"	s
+turbine_smear_correct_all	m_turbine_smearing_forces.F90	61;"	s
 turbine_smear_correct_blade	m_turbine_smearing_correction.F90	115;"	s
 turbine_smear_init	m_turbine_smearing_correction.F90	48;"	s
 turbine_smear_reset	m_turbine_smearing_correction.F90	382;"	s
 turbine_smearing_correction	m_turbine_smearing_correction.F90	1;"	a
 turbine_smearing_correction_gpu	m_turbine_smearing_correction_gpu.F90	4;"	a
-turbine_smearing_forces	m_turbine_smearing_forces.F90	15;"	s
+turbine_smearing_forces	m_turbine_smearing_forces.F90	16;"	s
 turbine_trilinear	m_turbine_interpolate_velocity.F90	113;"	f
 turbine_yaw_controller	m_turbine_yaw_controller.F90	15;"	s
 turbines	mod_turbines.F90	1;"	a

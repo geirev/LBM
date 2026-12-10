@@ -133,7 +133,7 @@ m_turbine_rotor_basis.o: makefile
 m_turbines_bounding_box.o: makefile mod_dimensions.o mod_turbines.o
 m_turbine_smearing_correction_gpu.o: m_liftdrag.o makefile
 m_turbine_smearing_correction.o: m_liftdrag.o makefile
-m_turbine_smearing_forces.o: m_liftdrag.o m_readinfile.o m_turbine_blade_diagnostics.o m_turbine_compute_bladeforce.o m_turbine_rotor_basis.o m_turbine_smearing_correction.o m_turbine_smearing_correction_gpu.o makefile mod_turbine_def.o mod_turbines.o
+m_turbine_smearing_forces.o: m_liftdrag.o m_readinfile.o m_turbine_compute_bladeforce.o m_turbine_smearing_correction.o m_turbine_smearing_correction_gpu.o makefile mod_turbine_def.o mod_turbines.o
 m_turbine_yaw_controller.o: makefile mod_turbines.o
 m_wall_forcing_kernel.o: makefile mod_dimensions.o
 m_wall_forcing.o: m_readinfile.o m_wall_forcing_kernel.o m_wtime.o makefile mod_dimensions.o

@@ -86,7 +86,7 @@ subroutine cpuprint()
        '---------',           & ! 20
        'turbine_distribute',  & ! 21
        'turbine_point_forc',  & ! 22
-       'turbine smearing',    & ! 23
+       'turbine aerodynamics',& ! 23
        'turbine_deposit',     & ! 24
        'MPI halo communication', & ! 25
        'Sponge tau',          & ! 26
@@ -104,7 +104,7 @@ subroutine cpuprint()
                     - walltime(16)
 
    do i = 1, nrtimes
-      print '(i4,a24,a,f13.5)',i, labels(i), ' time = ', walltime(i)
+      print '(i4,tr1,a24,a,f13.5)',i, labels(i), ' time = ', walltime(i)
    enddo
 
    print '(a24,a,f13.5)', 'Total accumulated', ' time = ', total

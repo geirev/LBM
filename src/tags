@@ -86,7 +86,7 @@ forcings_apply_kernel	m_forcings_apply_kernel.F90	5;"	s
 geometry	m_turbine_smearing_correction_gpu.F90	113;"	s
 gpu_meminfo	m_gpu_meminfo.F90	8;"	s
 heatflux	m_heatflux.F90	3;"	s
-hermite_polynomials	mod_D3Q27setup.F90	71;"	s
+hermite_polynomials	mod_D3Q27setup.F90	75;"	s
 hr_components	m_turbine_smearing_correction.F90	316;"	s
 inflow	m_inflow.F90	3;"	s
 inflow_turbulence_compute	m_inflow_turbulence_compute.F90	3;"	s

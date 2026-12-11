@@ -1,6 +1,7 @@
 module m_testing
 contains
 subroutine testing(it,f,feq)
+   use iso_fortran_env, only : int64
    use mod_dimensions, only : nx,ny,nz
    use mod_D3Q27setup, only : nl
    use m_readinfile,   only : ltesting
@@ -9,7 +10,7 @@ subroutine testing(it,f,feq)
 #endif
    implicit none
    integer, intent(in)  :: it
-   integer, parameter   :: ntot=nl*(nx+2)*(ny+2)*(nz+2)
+   integer(int64), parameter :: ntot = int(nl,int64)*(nx+2)*(ny+2)*(nz+2)
    real,    intent(in)  :: f(nl,0:nx+1,0:ny+1,0:nz+1)
    real,    intent(out) :: feq(nl,0:nx+1,0:ny+1,0:nz+1)
 #ifdef _CUDA
@@ -19,7 +20,8 @@ subroutine testing(it,f,feq)
    real(kind=4) :: f_h(nl,0:nx+1,0:ny+1,0:nz+1)
    logical ex
    integer iunit,i,j,k,l
-   real fsum,fmax,eps,diff
+   real(kind=8) fsum
+   real fmax,eps,diff
    integer ir
    character(len=4) ctile
    character(len=6) cit
@@ -47,8 +49,8 @@ subroutine testing(it,f,feq)
    fname = trim(directory) // trim(prefix) // '_' // trim(ctile) // '_' // trim(cit) // trim(ext)
    inquire(file=trim(fname),exist=ex)
    if (ex) then
-      open(newunit=iunit,file=trim(fname),form="unformatted", status='old')
-         read(iunit)f_h
+      open(newunit=iunit, file=trim(fname), form='unformatted', access='stream', status='old')
+      read(iunit)f_h
       close(iunit)
       feq=f_h
 #ifdef _CUDA
@@ -56,24 +58,24 @@ subroutine testing(it,f,feq)
 #endif
      fsum=0.0
      fmax=0.0
-     do k=1,nz
-     do j=1,ny
-     do i=1,nx
+     do k=0,nz+1
+     do j=0,ny+1
+     do i=0,nx+1
      do l=1,nl
         diff=abs(f(l,i,j,k)-feq(l,i,j,k))
 !        if (diff > 1.0E-5) then
 !           print *,l,i,j,k,diff
 !        endif
-        fsum=fsum+diff
+        fsum=fsum+real(diff,kind=8)
         fmax=max(diff,fmax)
      enddo
      enddo
      enddo
      enddo
-     fsum=fsum/real(ntot)
+     fsum=fsum/real(ntot,kind=8)
      print '(a,i4,a,g12.5,a,g12.5)','Total misfit ',ir,': Mean abs error=',fsum,' max error=',fmax
    else
-      open(newunit=iunit,file=trim(fname),form="unformatted", status='replace')
+      open(newunit=iunit, file=trim(fname), form='unformatted', access='stream', status='replace')
          print '(a,a)','Writing new:',trim(fname)
          f_h=f
          write(iunit)f_h

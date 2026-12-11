@@ -56,6 +56,8 @@ module mod_D3Q27setup
    real,  dimension(:)      , allocatable :: weights
    real,  dimension(:,:,:)  , allocatable :: H2
    real,  dimension(:,:,:,:), allocatable :: H3
+   real :: H2compact(6,nl)
+   real :: H3compact(7,nl)
 #ifdef _CUDA
    attributes(device) :: cxs
    attributes(device) :: cys
@@ -64,6 +66,8 @@ module mod_D3Q27setup
    attributes(device) :: weights
    attributes(device) :: H2
    attributes(device) :: H3
+   attributes(device) :: H2compact
+   attributes(device) :: H3compact
 #endif
 
 contains
@@ -130,6 +134,12 @@ subroutine hermite_polynomials()
             H2(p,q,l) = c(p,l)*c(q,l) - cs2 * delta(p,q)
          enddo
       enddo
+      H2compact(1,l) = H2(1,1,l)
+      H2compact(2,l) = H2(2,2,l)
+      H2compact(3,l) = H2(3,3,l)
+      H2compact(4,l) = H2(1,2,l)
+      H2compact(5,l) = H2(1,3,l)
+      H2compact(6,l) = H2(2,3,l)
    enddo
 
    ! Compute third-order Hermite polynomials
@@ -147,6 +157,13 @@ subroutine hermite_polynomials()
             enddo
          enddo
       enddo
+      H3compact(1,l) = 3.0*H3(1,1,2,l)
+      H3compact(2,l) = 3.0*H3(1,1,3,l)
+      H3compact(3,l) = 3.0*H3(1,2,2,l)
+      H3compact(4,l) = 3.0*H3(1,3,3,l)
+      H3compact(5,l) = 3.0*H3(2,2,3,l)
+      H3compact(6,l) = 3.0*H3(2,3,3,l)
+      H3compact(7,l) = 6.0*H3(1,2,3,l)
    enddo
 
 

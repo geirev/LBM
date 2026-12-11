@@ -37,7 +37,7 @@ contains
    real :: ratio
    real :: cu
    real :: tmpeq(nl)
-   real :: tmpneq(nl)
+   real :: fneq
    real :: dens
 
 ! vreman variables
@@ -60,7 +60,7 @@ contains
 #else
    ratio = inv6cs6 / inv2cs4
 !$OMP PARALLEL DO collapse(3) DEFAULT(NONE) &
-!$OMP  PRIVATE(i,j,k,l,m,vel,dens,cu,tmpeq,tmpneq,A2,A3, &
+!$OMP  PRIVATE(i,j,k,l,m,vel,dens,cu,tmpeq,fneq,A2,A3, &
 !$OMP          alpha,alphamag,beta,Bbeta,eddyvisc,tautmp,fac) &
 !$OMP  SHARED(f,rho,u,v,w,H2compact,H3compact,cxs,cys,czs,weights, &
 !$OMP         inv1cs2,inv2cs4,inv6cs6,ratio,ibgk,ihrr,ivreman,eps,kinevisc,const,tau,ablvisc)
@@ -123,9 +123,9 @@ contains
 ! computing A2
          A2(:)=0.0
          do l=1,nl
-            tmpneq(l)=f(l,i,j,k)-tmpeq(l)
+            fneq=f(l,i,j,k)-tmpeq(l)
             do m=1,6
-               A2(m)=A2(m)+H2compact(m,l)*tmpneq(l)
+               A2(m)=A2(m)+H2compact(m,l)*fneq
             enddo
          enddo
 
@@ -145,26 +145,6 @@ contains
          A2(1:3)=A2(1:3)*inv2cs4
          A2(4:6)=A2(4:6)*inv2cs4*2.0
 
-! computing fneq
-         do l=1,nl
-            tmpneq(l)=0.0
-            do m=1,6
-               tmpneq(l)=tmpneq(l)+H2compact(m,l)*A2(m)
-            enddo
-
-            do m=1,7
-               tmpneq(l)=tmpneq(l)+H3compact(m,l)*A3(m)
-            enddo
-
-            tmpneq(l) = weights(l) * tmpneq(l)
-            !f(l,i,j,k) = tmpneq(l)
-         end do
-      else
-         do l=1,nl
-            tmpneq(l) =  f(l,i,j,k) - tmpeq(l)
-            !f(l,i,j,k) = tmpneq(l)
-            !f(l,i,j,k) = f(l,i,j,k) -  tmpeq(l)
-         enddo
       endif
 
 ! vreman stuff
@@ -174,8 +154,9 @@ contains
          if (ihrr /= 1) then
             alpha(:)=0.0
             do l=1,nl
+               fneq=f(l,i,j,k)-tmpeq(l)
                do m=1,6
-                  alpha(m)=alpha(m)+H2compact(m,l)*tmpneq(l)
+                  alpha(m)=alpha(m)+H2compact(m,l)*fneq
                enddo
             enddo
          endif
@@ -229,9 +210,25 @@ contains
 
 
       fac = 1.0 - 1.0/tau(i,j,k)
-      do l=1,nl
-         f(l,i,j,k) = tmpeq(l) + fac * tmpneq(l)
-      enddo
+! Reconstruct and collide in one loop; no intermediate population array.
+      if (ihrr == 1) then
+         do l=1,nl
+            fneq=0.0
+            do m=1,6
+               fneq=fneq+H2compact(m,l)*A2(m)
+            enddo
+            do m=1,7
+               fneq=fneq+H3compact(m,l)*A3(m)
+            enddo
+            fneq=weights(l)*fneq
+            f(l,i,j,k)=tmpeq(l)+fac*fneq
+         enddo
+      else
+         do l=1,nl
+            fneq=f(l,i,j,k)-tmpeq(l)
+            f(l,i,j,k)=tmpeq(l)+fac*fneq
+         enddo
+      endif
 
 #ifndef _CUDA
     enddo

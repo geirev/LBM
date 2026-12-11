@@ -268,7 +268,7 @@ plt_write_time_data_sb	m_tecplot.F90	96;"	s
 plt_write_zone_data_sb	m_tecplot.F90	279;"	s
 plt_write_zone_header_sb	m_tecplot.F90	203;"	s
 point_t	mod_turbines.F90	46;"	t
-postcoll	m_postcoll.F90	4;"	s
+postcoll	m_postcoll.F90	3;"	s
 postcoll_kernel	m_postcoll_kernel.F90	5;"	s
 predicted_measurements	m_predicted_measurements.F90	11;"	s
 printdefines	m_printdefines.F90	3;"	s

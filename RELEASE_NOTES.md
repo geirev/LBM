@@ -1,5 +1,45 @@
 # Release notes
 
+## Dec 2026 — GPU kernel optimisation and improved external forcing
+
+The collision, recursive regularization, Vreman turbulence closure, external forcing, and turbine aerodynamic calculations have been substantially
+optimized to reduce computational cost, GPU register usage, and global-memory traffic.
+
+### Collision and regularization
+
+-Exploited the symmetry of the second- and third-order Hermite tensors on the D3Q27 lattice. The compact representations `H2compact` and `H3compact`
+contain only six and seven independent components, respectively.
+- Reused the second-order non-equilibrium moments from the recursive regularization in the Vreman turbulence closure, eliminating redundant moment
+  calculations.
+- Combined the reconstruction of the regularized non-equilibrium distribution with the collision step, eliminating the intermediate `tmpneq` array.
+
+### External forcing
+
+- Reformulated the Kupershtokh exact-difference forcing using analytical expressions for the equilibrium difference, avoiding the subtraction of two
+  nearly identical equilibrium distributions.
+- Integrated external forcing into the post-collision kernel, eliminating a separate kernel launch and an additional read and write of the distribution
+  functions.
+- Third-order forcing is now used by default when ibgk=3.
+
+
+### Turbine aerodynamics
+
+- Replaced repeated searches for actuator-point indices with direct indexing, eliminating a significant computational bottleneck, particularly for the
+  rotating actuator disk model.
+- Reorganized the aerodynamic force calculation into a common implementation for the actuator line and rotating actuator disk models, with the
+  near-wake smearing correction applied separately when enabled.
+
+### Performance and numerical verification
+
+- Reduced the register usage of the CUDA post-collision kernel from 150 to 64 registers per thread, despite incorporating the external forcing
+  calculation. The merged kernel has no register spilling.
+- Merging collision and forcing reduced their combined execution time by approximately 42% and the total simulation time by approximately 20% in a long
+  rotating actuator disk benchmark on an NVIDIA RTX 5090 Laptop GPU.
+- The LBM kernel optimizations reduced the total simulation time from approximately 638 to 398 seconds, corresponding to a reduction of approximately
+  38% and a speedup of 1.60.
+- Regression tests with the second-order forcing formulation show differences consistent with single-precision round-off errors, with a mean absolute
+  difference of approximately `2.4E-08` and a maximum absolute difference below `1.0E-06` after 200 time steps.
+
 ## Nov 2026 — Vertical inflow shear, bottom wall model, and actuator-line smearing correction
 
 ### Vertical inflow profile and bottom wall model

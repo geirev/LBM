@@ -346,13 +346,18 @@ program LatticeBoltzmann
          call coriolis_forcing(external_forcing,rho,u,v,uvel)
 
 ! [f1,tau = post collision(f1,rho,u,v,w] (returns post collision density and tau for forcing)
-      call postcoll(f1,tau,rho,u,v,w)
+!      call postcoll(f1,tau,rho,u,v,w)
+!       Combined collision and external forcing
+      call postcoll(f1,tau,rho,u,v,w,external_forcing, &
+         nturbines > 0 .or. iablvisc == 2 .or. &
+         wall_model .or. inflowturbulence .or. lcoriolis)
+
       !if (lsponge) call sponge_tau(tau, tau_max, nsponge_i, nsponge_j)
 
 ! [f1 = f1 + external forcing]
-      if (nturbines > 0 .or. iablvisc == 2 .or. &
-          wall_model .or. inflowturbulence .or. lcoriolis) &
-         call forcings_apply(f1,external_forcing,rho,u,v,w)
+!      if (nturbines > 0 .or. iablvisc == 2 .or. &
+!          wall_model .or. inflowturbulence .or. lcoriolis) &
+!         call forcings_apply(f1,external_forcing,rho,u,v,w)
 
 ! Bounce back boundary on fixed walls within the fluid
       if (lsolids) call solids(f1,lblanking)

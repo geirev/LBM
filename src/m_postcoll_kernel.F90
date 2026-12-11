@@ -4,7 +4,8 @@ contains
 #ifdef _CUDA
    attributes(global)&
 #endif
-   subroutine postcoll_kernel(f, tau, rho, u, v, w, inv1cs2, inv2cs4, inv6cs6, eps, kinevisc, const, ibgk, ihrr, ivreman, ablvisc)
+   subroutine postcoll_kernel(f, tau, rho, u, v, w, inv1cs2, inv2cs4, inv6cs6, eps, kinevisc, const, ibgk, ihrr, ivreman, &
+                                ablvisc, external_forcing, apply_force)
 #ifdef _CUDA
    use cudafor
 #endif
@@ -18,6 +19,8 @@ contains
    real, intent(in)     ::   v(0:nx+1,0:ny+1,0:nz+1)
    real, intent(in)     ::   w(0:nx+1,0:ny+1,0:nz+1)
    real, intent(in)     :: ablvisc(nz)
+   real, intent(in)     :: external_forcing(3,0:nx+1,0:ny+1,0:nz+1)
+   logical, value      :: apply_force
    real, value          :: inv1cs2
    real, value          :: inv2cs4
    real, value          :: inv6cs6
@@ -49,6 +52,9 @@ contains
    real   :: tautmp
 
    real   :: fac
+   real :: Fx,Fy,Fz,du,dv,dw,ux,uy,uz,gx,gy,gz,D2(6),df,fpost
+   real :: D3(7), hx,hy,hz
+   logical :: lforce
 
    integer :: i, j, k, l, m
 #ifdef _CUDA
@@ -61,9 +67,11 @@ contains
    ratio = inv6cs6 / inv2cs4
 !$OMP PARALLEL DO collapse(3) DEFAULT(NONE) &
 !$OMP  PRIVATE(i,j,k,l,m,vel,dens,cu,tmpeq,fneq,A2,A3, &
-!$OMP          alpha,alphamag,beta,Bbeta,eddyvisc,tautmp,fac) &
+!$OMP          alpha,alphamag,beta,Bbeta,eddyvisc,tautmp,fac, &
+!$OMP          Fx,Fy,Fz,du,dv,dw,ux,uy,uz,gx,gy,gz,D2,df,fpost,lforce) &
+!$OMP  PRIVATE(D3,hx,hy,hz) &
 !$OMP  SHARED(f,rho,u,v,w,H2compact,H3compact,cxs,cys,czs,weights, &
-!$OMP         inv1cs2,inv2cs4,inv6cs6,ratio,ibgk,ihrr,ivreman,eps,kinevisc,const,tau,ablvisc)
+!$OMP         inv1cs2,inv2cs4,inv6cs6,ratio,ibgk,ihrr,ivreman,eps,kinevisc,const,tau,ablvisc,external_forcing,apply_force)
    do k=1,nz
    do j=1,ny
    do i=1,nx
@@ -210,7 +218,55 @@ contains
 
 
       fac = 1.0 - 1.0/tau(i,j,k)
-! Reconstruct and collide in one loop; no intermediate population array.
+! Compute the exact second-order forcing difference after Vreman.
+! The forcing order is consistent with the equilibrium order (ibgk).
+! Do not access the force array when forcing is disabled.
+      lforce=.false.
+      if (apply_force .and. dens>0.0) then
+         Fx=external_forcing(1,i,j,k)
+         Fy=external_forcing(2,i,j,k)
+         Fz=external_forcing(3,i,j,k)
+         lforce=(Fx/=0.0 .or. Fy/=0.0 .or. Fz/=0.0)
+      endif
+      if (lforce) then
+         ! Momentum increment is -F; velocity increment is -F/rho.
+         du=-Fx/dens
+         dv=-Fy/dens
+         dw=-Fz/dens
+         ! Midpoint velocity gives the exact quadratic equilibrium difference.
+         ux=vel(1)+0.5*du
+         uy=vel(2)+0.5*dv
+         uz=vel(3)+0.5*dw
+         gx=-Fx*inv2cs4
+         gy=-Fy*inv2cs4
+         gz=-Fz*inv2cs4
+         ! H2compact ordering: 11,22,33,12,13,23 (unweighted).
+         ! Include off-diagonal multiplicities in the coefficients.
+         D2(1)=2.0*ux*gx
+         D2(2)=2.0*uy*gy
+         D2(3)=2.0*uz*gz
+         D2(4)=2.0*(ux*gy+uy*gx)
+         D2(5)=2.0*(ux*gz+uz*gx)
+         D2(6)=2.0*(uy*gz+uz*gy)
+         ! Exact cubic difference using midpoint velocity and velocity increment.
+         ! H3compact already includes permutation multiplicities (3 or 6).
+         if (ibgk == 3) then
+            hx=-Fx*inv6cs6
+            hy=-Fy*inv6cs6
+            hz=-Fz*inv6cs6
+            D3(1)=2.0*ux*uy*hx+(ux*ux+0.25*du*du)*hy
+            D3(2)=2.0*ux*uz*hx+(ux*ux+0.25*du*du)*hz
+            D3(3)=2.0*ux*uy*hy+(uy*uy+0.25*dv*dv)*hx
+            D3(4)=2.0*ux*uz*hz+(uz*uz+0.25*dw*dw)*hx
+            D3(5)=2.0*uy*uz*hy+(uy*uy+0.25*dv*dv)*hz
+            D3(6)=2.0*uy*uz*hz+(uz*uz+0.25*dw*dw)*hy
+            D3(7)=uy*uz*hx+ux*uz*hy+(ux*uy+0.25*du*dv)*hz
+         endif
+         gx=-Fx*inv1cs2
+         gy=-Fy*inv1cs2
+         gz=-Fz*inv1cs2
+      endif
+! Reconstruct, collide and apply forcing before the single population write.
       if (ihrr == 1) then
          do l=1,nl
             fneq=0.0
@@ -221,12 +277,38 @@ contains
                fneq=fneq+H3compact(m,l)*A3(m)
             enddo
             fneq=weights(l)*fneq
-            f(l,i,j,k)=tmpeq(l)+fac*fneq
+            fpost=tmpeq(l)+fac*fneq
+            if (lforce) then
+               df=real(cxs(l))*gx+real(cys(l))*gy+real(czs(l))*gz
+               do m=1,6
+                  df=df+H2compact(m,l)*D2(m)
+               enddo
+               if (ibgk == 3) then
+                  do m=1,7
+                     df=df+H3compact(m,l)*D3(m)
+                  enddo
+               endif
+               fpost=fpost+weights(l)*df
+            endif
+            f(l,i,j,k)=fpost
          enddo
       else
          do l=1,nl
             fneq=f(l,i,j,k)-tmpeq(l)
-            f(l,i,j,k)=tmpeq(l)+fac*fneq
+            fpost=tmpeq(l)+fac*fneq
+            if (lforce) then
+               df=real(cxs(l))*gx+real(cys(l))*gy+real(czs(l))*gz
+               do m=1,6
+                  df=df+H2compact(m,l)*D2(m)
+               enddo
+               if (ibgk == 3) then
+                  do m=1,7
+                     df=df+H3compact(m,l)*D3(m)
+                  enddo
+               endif
+               fpost=fpost+weights(l)*df
+            endif
+            f(l,i,j,k)=fpost
          enddo
       endif
 

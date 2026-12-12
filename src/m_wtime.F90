@@ -75,7 +75,7 @@ subroutine cpuprint()
        'applyturbulence',     & !  9
        'solids',              & ! 10
        'boundarycond',        & ! 11
-       'drift',               & ! 12
+       'drift_macovars',      & ! 12
        'macrovars',           & ! 13
        'diag',                & ! 14
        'averaging and turb',  & ! 15

@@ -47,7 +47,7 @@ m_coriolis_forcing.o: m_coriolis_forcing_kernel.o m_readinfile.o m_wtime.o makef
 m_create_uvel_shear.o: makefile
 m_cube.o: makefile mod_dimensions.o
 m_cylinder.o: makefile mod_dimensions.o
-m_diag.o: m_mpi_decomp_init.o m_netcdfout.o m_readinfile.o m_tecout.o m_wtime.o makefile mod_dimensions.o
+m_diag.o: m_mpi_decomp_init.o m_mpi_halo_exchange_j.o m_netcdfout.o m_readinfile.o m_tecout.o m_wtime.o makefile mod_dimensions.o
 m_drift_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
 m_drift_macrovars_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
 m_drift_macrovars.o: m_drift_macrovars_kernel.o m_readinfile.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o

@@ -1,15 +1,13 @@
 module m_predicted_measurements
 type measurement
    character(len=1)c
-   integer i
-   integer j
-   integer k
+   integer i,j,k
    real d
 end type
-
 contains
 subroutine predicted_measurements(u,v,w,it)
    use mod_dimensions
+   use iso_fortran_env, only : iostat_end
    implicit none
    real, intent(in) :: u(0:nx+1,0:ny+1,0:nz+1)
    real, intent(in) :: v(0:nx+1,0:ny+1,0:nz+1)
@@ -18,71 +16,75 @@ subroutine predicted_measurements(u,v,w,it)
    attributes(device) u,v,w
 #endif
    integer, intent(in) :: it
-   integer nrobs
+   integer :: nrobs,iunit,m,ios,i,j,k
    type(measurement), allocatable :: obs(:)
-   character(len=100) fname
-   character(len=6) cit
-   integer iunit
-   integer m,ii
-   logical ex
-
-! Reading the measurement locations and types
+   character(len=100) :: fname
+   character(len=6) :: cit
+   character(len=1) :: c
+   logical :: ex
    inquire(file='measurement_loc.in',exist=ex)
    if (.not.ex) then
       print *,'The file measurement_loc.in does not exist'
-      print *,'Are you sure lmeasurents should be true in infile,in?'
-      print *,'In case you need it I am saving a template file measurement_loc.temp'
+      print *,'Are you sure measurements should be enabled in infile.in?'
+      print *,'Saving a template file measurement_loc.temp'
       open(newunit=iunit,file='measurement_loc.temp')
-        write(iunit,*)' 10 10 1 u'
-        write(iunit,*)' 10 10 2 v'
+      write(iunit,*)' 10 10 1 u'
+      write(iunit,*)' 10 10 2 v'
       close(iunit)
-      stop
+      error stop 1
    endif
-
    open(newunit=iunit,file='measurement_loc.in',status='old',action='read')
-      m=0
-      do
-        read(iunit,*,end=100,err=100)ii
-        m=m+1
-      enddo
-      100 nrobs=m
-      print *,'Number of measurements per time is ',nrobs
-      if (allocated(obs)) deallocate(obs); allocate(obs(nrobs))
-      rewind(iunit)
-      do m=1,nrobs
-        read(iunit,*)obs(m)%i, obs(m)%j, obs(m)%k, obs(m)%c
-      enddo
-   close(iunit)
-
+   nrobs=0
+   do
+      read(iunit,*,iostat=ios)i,j,k,c
+      if (ios==iostat_end) exit
+      if (ios/=0) then
+         print *,'Invalid measurement record ',nrobs+1
+         error stop 1
+      endif
+      nrobs=nrobs+1
+   enddo
+   print *,'Number of measurements per time is ',nrobs
+   allocate(obs(nrobs))
+   rewind(iunit)
    do m=1,nrobs
-      if (obs(m)%c == 'u') then
-         obs(m)%d=u(obs(m)%i,obs(m)%j,obs(m)%k)
-      elseif (obs(m)%c == 'v') then
-         obs(m)%d=v(obs(m)%i,obs(m)%j,obs(m)%k)
+      read(iunit,*,iostat=ios)i,j,k,c
+      if (ios/=0) error stop 'Error reading measurement_loc.in'
+      if (i<1.or.i>nx.or.j<1.or.j>ny.or.k<1.or.k>nz) then
+         print *,'Measurement ',m,' outside interior domain: ',i,j,k
+         print *,'Valid upper bounds: ',nx,ny,nz
+         error stop 1
+      endif
+      if (c/='u'.and.c/='v') then
+         print *,'Invalid variable identifier at measurement ',m,': ',c
+         error stop 1
+      endif
+      obs(m)%i=i; obs(m)%j=j; obs(m)%k=k; obs(m)%c=c
+   enddo
+   close(iunit)
+   do m=1,nrobs
+      i=obs(m)%i; j=obs(m)%j; k=obs(m)%k
+      if (obs(m)%c=='u') then
+         obs(m)%d=u(i,j,k)
       else
-         print *,'invalid variable identifier'
+         obs(m)%d=v(i,j,k)
       endif
    enddo
-
    write(cit,'(i6.6)')it
    fname='measurements_'//cit//'.dat'
-   open(newunit=iunit,file=trim(fname), status='unknown', action='write')
-      do m=1,nrobs
-         write(iunit,'(i5,tr1,a1,3i4,f10.5)')m,obs(m)%c,obs(m)%i,obs(m)%j,obs(m)%k,obs(m)%d
-      enddo
+   open(newunit=iunit,file=trim(fname),status='unknown',action='write')
+   do m=1,nrobs
+      write(iunit,'(i5,tr1,a1,3i4,f10.5)')m,obs(m)%c,obs(m)%i,obs(m)%j,obs(m)%k,obs(m)%d
+   enddo
    close(iunit)
-
    fname='measurement_locations.dat'
-   open(newunit=iunit,file=trim(fname), status='unknown', action='write')
-      write(iunit,'(a)')'TITLE = "Measurement locations"'
-      write(iunit,'(a)')'VARIABLES = "num" "i" "j" "k" "value"'
-      write(iunit,'(a,i8,a)')' ZONE  F=POINT, I= ', nrobs,' J=  1, K=1'
-      do m=1,nrobs
-         write(iunit,'(i5,tr1,3i4,f10.5)')m,obs(m)%i,obs(m)%j,obs(m)%k,obs(m)%d
-      enddo
+   open(newunit=iunit,file=trim(fname),status='unknown',action='write')
+   write(iunit,'(a)')'TITLE = "Measurement locations"'
+   write(iunit,'(a)')'VARIABLES = "num" "i" "j" "k" "value"'
+   write(iunit,'(a,i8,a)')' ZONE  F=POINT, I= ',nrobs,' J=  1, K=1'
+   do m=1,nrobs
+      write(iunit,'(i5,tr1,3i4,f10.5)')m,obs(m)%i,obs(m)%j,obs(m)%k,obs(m)%d
+   enddo
    close(iunit)
-
 end subroutine
 end module
-
-

@@ -8,7 +8,7 @@
 !
 module m_boundarycond
 contains
-subroutine boundarycond(f1,f2,rho,uvel)
+subroutine boundarycond(f1,f2,uvel)
    use mod_dimensions
    use mod_D3Q27setup, only : nl,cs2,cs4,cs6
    use m_readinfile, only : ibnd,jbnd,kbnd,udir,rho0,ibgk
@@ -44,7 +44,6 @@ subroutine boundarycond(f1,f2,rho,uvel)
    implicit none
    real, intent(inout) :: f1(nl,0:nx+1,0:ny+1,0:nz+1)
    real, intent(inout) :: f2(nl,0:nx+1,0:ny+1,0:nz+1)
-   real, intent(in)    :: rho(0:nx+1,0:ny+1,0:nz+1)
    real, intent(in)    :: uvel(nz)
 
 #ifdef _CUDA

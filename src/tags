@@ -10,7 +10,7 @@ advection_predictor_kernel	m_advection_predictor_kernel.F90	5;"	s
 airfoil	m_airfoil.F90	4;"	s
 allocerror	m_readrestart.F90	39;"	s
 allocerror	m_saverestart.F90	39;"	s
-apply_periodic_sweep	m_boundarycond.F90	244;"	s
+apply_periodic_sweep	m_boundarycond.F90	243;"	s
 atmospheric_grid	m_atmospheric_grid.F90	1;"	a
 atmospheric_grid_allocate	m_atmospheric_grid.F90	42;"	s
 atmospheric_grid_t	m_atmospheric_grid.F90	19;"	t
@@ -62,12 +62,14 @@ cube	m_cube.F90	3;"	s
 cuda_smearing_available	m_turbine_smearing_forces.F90	160;"	f
 cylinder	m_cylinder.F90	3;"	s
 D3Q27setup	mod_D3Q27setup.F90	1;"	a
-decode_closed	m_boundarycond.F90	232;"	s
+decode_closed	m_boundarycond.F90	231;"	s
 destroy_splitter	m_string.F90	84;"	s
 diag	m_diag.F90	3;"	s
 dimensions	mod_dimensions.F90	7;"	a
 drift	m_drift.F90	3;"	s
 drift_kernel	m_drift_kernel.F90	5;"	s
+drift_macrovars	m_drift_macrovars.F90	3;"	s
+drift_macrovars_kernel	m_drift_macrovars_kernel.F90	4;"	s
 dump_elevation	m_dump_elevation.F90	3;"	s
 dynamic_circulation	m_turbine_smearing_correction.F90	271;"	s
 fequil3	m_fequil3.F90	4;"	s
@@ -152,6 +154,8 @@ m_cylinder	m_cylinder.F90	1;"	m
 m_diag	m_diag.F90	1;"	m
 m_drift	m_drift.F90	1;"	m
 m_drift_kernel	m_drift_kernel.F90	1;"	m
+m_drift_macrovars	m_drift_macrovars.F90	1;"	m
+m_drift_macrovars_kernel	m_drift_macrovars_kernel.F90	1;"	m
 m_dump_elevation	m_dump_elevation.F90	1;"	m
 m_fequil3	m_fequil3.F90	1;"	m
 m_fequil3_block_kernel	m_fequil3_block_kernel.F90	2;"	m
@@ -234,7 +238,7 @@ m_turbines_bounding_box	m_turbines_bounding_box.F90	1;"	m
 m_wall_forcing	m_wall_forcing.F90	1;"	m
 m_wall_forcing_kernel	m_wall_forcing_kernel.F90	1;"	m
 m_wtime	m_wtime.F90	1;"	m
-macrovars	m_macrovars.F90	4;"	s
+macrovars	m_macrovars.F90	3;"	s
 macrovars_kernel	m_macrovars_kernel.F90	4;"	s
 make_vortex_radii	m_turbine_smearing_correction.F90	290;"	s
 mechanical_ablvisc	m_mechanical_ablvisc.F90	5;"	s
@@ -270,7 +274,7 @@ plt_write_zone_header_sb	m_tecplot.F90	203;"	s
 point_t	mod_turbines.F90	46;"	t
 postcoll	m_postcoll.F90	3;"	s
 postcoll_kernel	m_postcoll_kernel.F90	5;"	s
-predicted_measurements	m_predicted_measurements.F90	11;"	s
+predicted_measurements	m_predicted_measurements.F90	8;"	s
 printdefines	m_printdefines.F90	3;"	s
 pseudo2D	m_pseudo2D.F90	3;"	s
 read_bathymetry	m_read_bathymetry.F90	3;"	s

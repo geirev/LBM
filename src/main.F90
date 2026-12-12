@@ -27,6 +27,7 @@ program LatticeBoltzmann
    use m_cylinder
    use m_diag
    use m_drift
+   use m_drift_macrovars, only : drift_macrovars
    use m_dump_elevation
    use m_fequil3
    use m_gpu_meminfo
@@ -264,8 +265,8 @@ program LatticeBoltzmann
       call fequil3(fB,rho,u,v,w)
       call fillghosts(fB)
       fA=fB
-      call boundarycond(fB,fA,rho,uvel)
-      call boundarycond(fA,fB,rho,uvel)
+      call boundarycond(fB,fA,uvel)
+      call boundarycond(fA,fB,uvel)
 
       if (ntracer > 0) then
          call boundarycond_tracer(tracerA)
@@ -363,21 +364,24 @@ program LatticeBoltzmann
       if (lsolids) call solids(f1,lblanking)
 
 ! [f1 and f2 updated with boundary conditions]
-      call boundarycond(f1,f2,rho,uvel)
+      call boundarycond(f1,f2,uvel)
 
 #ifdef MPI
       call mpi_halo_exchange_j(f1,nl)
 #endif
 
+! Stream populations from f1 into f2 and compute macroscopic variables.
+      call drift_macrovars(f2,f1,rho,u,v,w)
+
 ! Drift of f1 returned in f2
-      call drift(f2,f1)
+!      call drift(f2,f1)
 
-! Swap such that f2,t2 becomes f1,t1 in next time step
-      tmp   => f1
+! Swap population arrays for the next timestep.
+      tmp => f1
       f1  => f2
-      f2 => tmp
+      f2  => tmp
 
-      call macrovars(rho,u,v,w,f1)
+!      call macrovars(rho,u,v,w,f1)
 
 ! pottemp advection returns updated potential temperature in p2
       if (iablvisc == 2) then

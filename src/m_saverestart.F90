@@ -62,7 +62,7 @@ subroutine allocerror(istat,ir,message,errmsg)
 end subroutine allocerror
 
 
-subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
+subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
 
    use m_inflow_turbulence_init, only : nturb_perim, iturb_pos
    use mod_dimensions
@@ -83,7 +83,6 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
    real, intent(in) :: uu(nturb_perim,nz,0:nrturb)
    real, intent(in) :: vv(nturb_perim,nz,0:nrturb)
    real, intent(in) :: ww(nturb_perim,nz,0:nrturb)
-   real, intent(in) :: rr(nturb_perim,nz,0:nrturb)
    real, intent(in) :: pottemp(:,:,:)
    real, intent(in) :: tracer(:,:,:,:)
 
@@ -92,7 +91,6 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
    attributes(device) :: uu
    attributes(device) :: vv
    attributes(device) :: ww
-   attributes(device) :: rr
    attributes(device) :: tracer
    attributes(device) :: pottemp
 
@@ -100,7 +98,6 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
    real, allocatable :: uu_h(:,:,:)
    real, allocatable :: vv_h(:,:,:)
    real, allocatable :: ww_h(:,:,:)
-   real, allocatable :: rr_h(:,:,:)
    real, allocatable :: tracer_h(:,:,:,:)
    real, allocatable :: pottemp_h(:,:,:)
 #endif
@@ -156,7 +153,7 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
 ! Inflow turbulence
 !
 ! record 1 : format tag, tile perimeter size, nz, nrturb, grid, offset, precision
-! record 2 : uu, vv, ww, rr
+! record 2 : uu, vv, ww
 !=======================================================================
 
    if (inflowturbulence) then
@@ -198,26 +195,21 @@ subroutine saverestart(it,f,uu,vv,ww,rr,pottemp,tracer)
       if (istat /= 0) &
          call allocerror(istat,ir,'allocating ww_h',errmsg)
 
-      allocate(rr_h(nturb_perim,nz,0:nrturb),stat=istat,errmsg=errmsg)
-      if (istat /= 0) &
-         call allocerror(istat,ir,'allocating rr_h',errmsg)
-
       uu_h = uu
       vv_h = vv
       ww_h = ww
-      rr_h = rr
 
-      write(iunit,iostat=ios,iomsg=iomsg) uu_h,vv_h,ww_h,rr_h
+      write(iunit,iostat=ios,iomsg=iomsg) uu_h,vv_h,ww_h
 
       if (ios /= 0) &
          call ioserror(ios,ir,'writing turbulence fields', &
                        fname,iomsg,iunit)
 
-      deallocate(uu_h,vv_h,ww_h,rr_h)
+      deallocate(uu_h,vv_h,ww_h)
 
 #else
 
-      write(iunit,iostat=ios,iomsg=iomsg) uu,vv,ww,rr
+      write(iunit,iostat=ios,iomsg=iomsg) uu,vv,ww
 
       if (ios /= 0) &
          call ioserror(ios,ir,'writing turbulence fields', &

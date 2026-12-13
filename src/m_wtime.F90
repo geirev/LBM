@@ -5,7 +5,8 @@ module m_wtime
 #endif
    implicit none
 
-   integer, parameter :: nrtimes = 30
+   integer, parameter :: nrtimes = 34
+   integer, parameter, private :: nmain_times = 30
 
    real(real64) :: walltime(nrtimes) = 0.0_real64
 
@@ -93,11 +94,16 @@ subroutine cpuprint()
        'Coriolis forcing',    & ! 27
        'buoyancy force',      & ! 28
        '---------',           & ! 29
-       'tracer']                ! 30
+       'tracer',              & ! 30
+       'pseudo2DA',           & ! 31
+       'pseudo2DB',           & ! 32
+       'pseudo2DC (FFT)',     & ! 33
+       'pseudo2DD (copy)']      ! 34
 
    if (.not.ltiming) return
 
-   total = sum(walltime)
+   ! Subtimers 31–34 are already included in the parent timers.
+   total = sum(walltime(1:nmain_times))
 
    total_ts = total - walltime(1)  &
                     - walltime(14) &
@@ -111,6 +117,18 @@ subroutine cpuprint()
    print '(a24,a,f13.5)', 'Total TS routines',  ' time = ', total_ts
 
 end subroutine cpuprint
+
+
+! Unsynchronized host clock for nested CPU-only timing.
+function wtime() result(seconds)
+   implicit none
+   real(real64) :: seconds
+   integer(int64) :: ticks, rate
+
+   call system_clock(ticks, rate)
+   if (rate <= 0_int64) error stop 'System clock unavailable'
+   seconds = real(ticks, real64) / real(rate, real64)
+end function wtime
 
 
 function clock_ticks() result(ticks)

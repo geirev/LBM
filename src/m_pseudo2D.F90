@@ -1,5 +1,29 @@
 module m_pseudo2D
+   use mod_fftw3
+   implicit none
+   private
+   public :: pseudo2D, pseudo2D_finalize
+
+   integer(kind=8), save :: plan=0
+   integer, save :: cached_n1=0, cached_n2=0
+   real, allocatable, save :: ampl(:,:), phi(:,:), y(:,:)
+   complex, allocatable, save :: x(:,:)
 contains
+
+subroutine pseudo2D_finalize()
+   if (plan /= 0) then
+#ifdef DOUBLE_PRECISION
+      call dfftw_destroy_plan(plan)
+#else
+      call sfftw_destroy_plan(plan)
+#endif
+      plan=0
+   endif
+   if (allocated(x)) deallocate(x,y,phi,ampl)
+   cached_n1=0
+   cached_n2=0
+end subroutine pseudo2D_finalize
+
 subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
 ! This routine calculates the pseudo random filds using
 ! the procedure outlined in Evensen (1994,2009).
@@ -15,6 +39,8 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
    use, intrinsic :: iso_fortran_env, only : output_unit
    use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
    use mod_fftw3
+   use m_wtime, only : wtime, walltime
+   use m_readinfile, only : ltiming
    implicit none
    logical, intent(in) :: verbose
    integer, intent(in) :: nx,ny           ! horizontal dimensions
@@ -28,21 +54,16 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
 
    real r1,r2,c
 
-   integer(kind=8) plan
 
-   integer l,p,j,m,i
+   integer l,p,j,m,i,q
    real kappa2,lambda2,kappa,lambda
    real pi2,deltak,summ
    real a11tmp,a22tmp,a11,a22,a12,torad
   
-   real, allocatable    :: fampl(:,:,:)
-   real, allocatable    :: phi(:,:)
-   real, allocatable    :: y(:,:)   ! Physical field
-   complex, allocatable :: x(:,:)   ! Fourier amplitudes
-
    real, parameter :: pi=acos(-1.0)
    logical lm
-   real e
+   real angle, dkroot
+   real(kind(1.0D+00)) :: tlocal
 
    if (verbose) then
       print *,'pseudo2D: nx,ny,n1,n2,lde = ',nx,ny,n1,n2,lde
@@ -114,66 +135,75 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
    a12=(a22tmp-a11tmp)*cos(theta*torad)*sin(theta*torad)
 
 
-   allocate(x(0:n1/2,0:n2-1))
-   allocate(y(0:n1-1,0:n2-1))
-   plan=0
+   ! FFTW plan is bound to persistent work arrays. Rebuild only on size change.
+   if (plan == 0 .or. n1 /= cached_n1 .or. n2 /= cached_n2) then
+      call pseudo2D_finalize()
+      allocate(x(0:n1/2,0:n2-1), y(0:n1-1,0:n2-1))
+      allocate(phi(0:n1/2,-n2/2:n2/2), ampl(0:n1/2,0:n2-1))
 #ifdef DOUBLE_PRECISION
-   call dfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
+      call dfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
 #else
-   call sfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
+      call sfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_MEASURE)
 #endif
-   if (plan == 0) error stop 'pseudo2D: FFTW could not create an inverse transform plan'
+      if (plan == 0) error stop 'pseudo2D: FFTW could not create an inverse transform plan'
+      cached_n1=n1
+      cached_n2=n2
+   endif
 
-   allocate(fampl(2,0:n1/2,-n2/2:n2/2))
-   allocate(phi(0:n1/2,-n2/2:n2/2))
+   ! Precompute the spectrum in FFT ordering, including the negative Nyquist row.
+   dkroot=sqrt(deltak)
+   do p=0,n2-1
+      q=p
+      if (p >= n2/2) q=p-n2
+      do l=0,n1/2
+         ampl(l,p)=exp(-(a11*kappa2*real(l)**2 &
+                    +2.0*a12*kappa*lambda*real(l)*real(q) &
+                    +a22*lambda2*real(q)**2))*dkroot*c
+      enddo
+   enddo
 
    do j=1,lde
-      ! Calculating the random wave phases
+      if (ltiming) tlocal=wtime()
       call random_number(phi)
-      phi=pi2*phi
+      if (ltiming) then
+         walltime(31)=walltime(31)+wtime()-tlocal
+         tlocal=wtime()
+      endif
 
-
-
-      ! Calculating the wave amplitues
-      do p=-n2/2,n2/2
-      do l=0,n1/2
-!         e=exp(-(kappa2*real(l)**2/r1**2+lambda2*real(p)**2/r2**2))
-         e=exp(-( a11*kappa2*real(l)**2 + 2.0*a12*kappa*lambda*real(l)*real(p) + a22*lambda2*real(p)**2 ))
-         fampl(1,l,p)=e*cos(phi(l,p))*sqrt(deltak)*c
-         fampl(2,l,p)=e*sin(phi(l,p))*sqrt(deltak)*c
+      ! Construct the complex FFT input directly from the random phases.
+      do p=0,n2-1
+         q=p
+         if (p >= n2/2) q=p-n2
+         do l=0,n1/2
+            angle=pi2*phi(l,q)
+            x(l,p)=cmplx(ampl(l,p)*cos(angle), &
+                         ampl(l,p)*sin(angle),kind=kind(x))
+         enddo
       enddo
-      enddo
-      if (.not.lm) fampl(1,0,0)=0.0
-      fampl(2,0,0)=0.0
-
-      do p=0,n2/2-1
-         x(:,p)=cmplx(fampl(1,:,p),fampl(2,:,p))
-      enddo
-
-      do p=n2/2,n2-1
-         x(:,p)=cmplx(fampl(1,:,-n2+p),fampl(2,:,-n2+p))
-      enddo
+      if (.not.lm) x(0,0)=cmplx(0.0,0.0,kind=kind(x))
+      x(0,0)=cmplx(real(x(0,0)),0.0,kind=kind(x))
+      if (ltiming) then
+         walltime(32)=walltime(32)+wtime()-tlocal
+         tlocal=wtime()
+      endif
 
 #ifdef DOUBLE_PRECISION
       call dfftw_execute_dft_c2r(plan,x,y)
 #else
       call sfftw_execute_dft_c2r(plan,x,y)
 #endif
+      if (ltiming) then
+         walltime(33)=walltime(33)+wtime()-tlocal
+         tlocal=wtime()
+      endif
       do m=1,ny
       do i=1,nx
          Amat(i,m,j)=y(i-1,m-1)
       enddo
       enddo
+      if (ltiming) walltime(34)=walltime(34)+wtime()-tlocal
 
    enddo
 
-#ifdef DOUBLE_PRECISION
-   call dfftw_destroy_plan(plan)
-#else
-   call sfftw_destroy_plan(plan)
-#endif
-
-   deallocate(fampl, phi, y, x)
-
-end subroutine
-end module
+end subroutine pseudo2D
+end module m_pseudo2D

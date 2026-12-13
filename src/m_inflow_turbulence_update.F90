@@ -1,7 +1,7 @@
 module m_inflow_turbulence_update
 contains
 
-subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
+subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
 
    use mod_dimensions, only : nx,ny,nz,nyg
    use m_inflow_turbulence_init, only : iturb_pos,nturb_perim
@@ -20,10 +20,9 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    real, intent(inout) :: uu(nturb_perim,nz,0:nrturb)
    real, intent(inout) :: vv(nturb_perim,nz,0:nrturb)
    real, intent(inout) :: ww(nturb_perim,nz,0:nrturb)
-   real, intent(inout) :: rr(nturb_perim,nz,0:nrturb)
 
 #ifdef _CUDA
-   attributes(device) :: uu,vv,ww,rr
+   attributes(device) :: uu,vv,ww
 #endif
 
    integer :: i0,i1,j0g,j1g,ns
@@ -31,7 +30,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    integer :: k,it,s
 #endif
 
-   real, allocatable :: uu_g(:,:,:),vv_g(:,:,:),ww_g(:,:,:),rr_g(:,:,:)
+   real, allocatable :: uu_g(:,:,:),vv_g(:,:,:),ww_g(:,:,:)
 
 #ifdef MPI
    integer :: ierr,r,jg,joff,np,idx,total
@@ -59,18 +58,18 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
 
 #ifndef MPI
 
-   allocate(uu_g(ns,nz,0:nrturb),vv_g(ns,nz,0:nrturb))
-   allocate(ww_g(ns,nz,0:nrturb),rr_g(ns,nz,0:nrturb))
+   allocate(uu_g(ns,nz,0:nrturb))
+   allocate(vv_g(ns,nz,0:nrturb))
+   allocate(ww_g(ns,nz,0:nrturb))
 
    if (.not.lfirst) then
       uu_g(:,:,nrturb)=uu(:,:,nrturb)
       vv_g(:,:,nrturb)=vv(:,:,nrturb)
       ww_g(:,:,nrturb)=ww(:,:,nrturb)
-      rr_g(:,:,nrturb)=rr(:,:,nrturb)
    endif
 
    call inflow_turbulence_compute( &
-      uu_g,vv_g,ww_g,rr_g,ns,nz,nrturb,lfirst)
+      uu_g,vv_g,ww_g,ns,nz,nrturb,lfirst)
 
    ! The single tile owns the entire perimeter in the same order.
    ! Use contiguous copies, including one host-to-device copy per field
@@ -78,9 +77,8 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    uu=uu_g
    vv=vv_g
    ww=ww_g
-   rr=rr_g
 
-   deallocate(uu_g,vv_g,ww_g,rr_g)
+   deallocate(uu_g,vv_g,ww_g)
 
 #else
 
@@ -107,8 +105,9 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    ! innovations 1:nrturb.
    ! -----------------------------------------------------------------
    if (mpi_rank == 0) then
-      allocate(uu_g(ns,nz,0:nrturb),vv_g(ns,nz,0:nrturb))
-      allocate(ww_g(ns,nz,0:nrturb),rr_g(ns,nz,0:nrturb))
+      allocate(uu_g(ns,nz,0:nrturb))
+      allocate(vv_g(ns,nz,0:nrturb))
+      allocate(ww_g(ns,nz,0:nrturb))
    endif
 
    if (.not.lfirst) then
@@ -146,10 +145,6 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
       call MPI_Gatherv(last_host,counts(mpi_rank),mpi_rtype, &
                        wbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
 
-      if (nturb_perim > 0) last_host = rr(:,:,nrturb)
-      call MPI_Gatherv(last_host,counts(mpi_rank),mpi_rtype, &
-                       rbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
-
       deallocate(last_host)
 #else
       call MPI_Gatherv(uu(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
@@ -158,8 +153,6 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
                        vbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
       call MPI_Gatherv(ww(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
                        wbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
-      call MPI_Gatherv(rr(:,:,nrturb),counts(mpi_rank),mpi_rtype, &
-                       rbuf,counts,displs,mpi_rtype,0,MPI_COMM_WORLD,ierr)
 #endif
 
       if (mpi_rank == 0) then
@@ -176,7 +169,6 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
                   uu_g(s,k,nrturb)=ubuf(idx)
                   vv_g(s,k,nrturb)=vbuf(idx)
                   ww_g(s,k,nrturb)=wbuf(idx)
-                  rr_g(s,k,nrturb)=rbuf(idx)
                endif
             enddo
             enddo
@@ -194,7 +186,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
 
    if (mpi_rank == 0) then
       call inflow_turbulence_compute( &
-         uu_g,vv_g,ww_g,rr_g,ns,nz,nrturb,lfirst)
+         uu_g,vv_g,ww_g,ns,nz,nrturb,lfirst)
    endif
 
    ! -----------------------------------------------------------------
@@ -226,7 +218,6 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
                ubuf(idx)=uu_g(s,k,it)
                vbuf(idx)=vv_g(s,k,it)
                wbuf(idx)=ww_g(s,k,it)
-               rbuf(idx)=rr_g(s,k,it)
             endif
          enddo
          enddo
@@ -251,10 +242,6 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
                      block_host,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
    if (nturb_perim > 0) ww = block_host
 
-   call MPI_Scatterv(rbuf,counts,displs,mpi_rtype, &
-                     block_host,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
-   if (nturb_perim > 0) rr = block_host
-
    deallocate(block_host)
 #else
    call MPI_Scatterv(ubuf,counts,displs,mpi_rtype, &
@@ -263,14 +250,12 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
                      vv,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
    call MPI_Scatterv(wbuf,counts,displs,mpi_rtype, &
                      ww,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
-   call MPI_Scatterv(rbuf,counts,displs,mpi_rtype, &
-                     rr,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
 #endif
 
    deallocate(ubuf,vbuf,wbuf,rbuf,counts,displs)
 
    if (mpi_rank == 0) then
-      deallocate(uu_g,vv_g,ww_g,rr_g)
+      deallocate(uu_g,vv_g,ww_g)
    endif
 
 #endif

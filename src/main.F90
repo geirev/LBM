@@ -203,7 +203,7 @@ program LatticeBoltzmann
       call inflow_turbulence_init()
    else
       allocate(uu(0,nz,0:nrturb),vv(0,nz,0:nrturb))
-      allocate(ww(0,nz,0:nrturb),rr(0,nz,0:nrturb))
+      allocate(ww(0,nz,0:nrturb))
    endif
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -281,10 +281,10 @@ program LatticeBoltzmann
       endif
 
 ! Generate turbulence forcing fields
-      if (inflowturbulence) call inflow_turbulence_update(uu,vv,ww,rr,nrturb,.true.)
+      if (inflowturbulence) call inflow_turbulence_update(uu,vv,ww,nrturb,.true.)
    else
 ! Restart from restart file
-      call readrestart(nt0,fA,uu,vv,ww,rr,pottempA,tracerA)
+      call readrestart(nt0,fA,uu,vv,ww,pottempA,tracerA)
       call macrovars(rho,u,v,w,fA)
 ! To ensure we have values in the boundary points first time we call boundarycond.
       fB=fA
@@ -439,11 +439,11 @@ program LatticeBoltzmann
 
 ! Updating input turbulence matrix
       if (inflowturbulence) then
-         if (mod(it,nrturb) == 0) call inflow_turbulence_update(uu,vv,ww,rr,nrturb,.false.)
+         if (mod(it,nrturb) == 0) call inflow_turbulence_update(uu,vv,ww,nrturb,.false.)
       endif
 
 ! Save restart file
-      if (mod(it,irestart) == 0)            call saverestart(it,f1,uu,vv,ww,rr,p1,t1)
+      if (mod(it,irestart) == 0)            call saverestart(it,f1,uu,vv,ww,p1,t1)
 
       if (lmeasurements .and. mod(it,1000)==0) then
          call predicted_measurements(u,v,w,it)
@@ -454,14 +454,13 @@ program LatticeBoltzmann
 
 
    call cpustart()
-   call saverestart(it-1,f1,uu,vv,ww,rr,p1,t1)
+   call saverestart(it-1,f1,uu,vv,ww,p1,t1)
    call cpufinish(16)
    if (ir==0) call cpuprint()
 
    if (allocated(uu       ))  deallocate(uu            )
    if (allocated(vv       ))  deallocate(vv            )
    if (allocated(ww       ))  deallocate(ww            )
-   if (allocated(rr       ))  deallocate(rr            )
    if (allocated(tracerA  ))  deallocate(tracerA       )
    if (allocated(tracerB  ))  deallocate(tracerB       )
 

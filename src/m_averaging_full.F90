@@ -24,12 +24,12 @@ subroutine averaging_full(u,v,w,rho,pottemp,tracer,lblanking,lfinal)
    use cudafor
 #endif
    implicit none
-   real, intent(in)      :: rho(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(in)      ::   u(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(in)      ::   v(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(in)      ::   w(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(in)      :: tracer(:,:,:,:)
-   real, intent(in)      :: pottemp(:,:,:)
+   real, intent(inout)      :: rho(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(inout)      ::   u(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(inout)      ::   v(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(inout)      ::   w(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(inout)      :: tracer(:,:,:,:)
+   real, intent(inout)      :: pottemp(:,:,:)
    logical, intent(in) :: lblanking(0:nx+1,0:ny+1,0:nz+1)  ! z component of fluid velocity
 #ifdef _CUDA
    attributes(device) :: u

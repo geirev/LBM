@@ -92,7 +92,7 @@ m_postcoll_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
 m_postcoll.o: m_mechanical_ablvisc.o m_postcoll_kernel.o m_readinfile.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o
 m_predicted_measurements.o: makefile mod_dimensions.o
 m_printdefines.o: makefile
-m_pseudo2D.o: makefile mod_fftw3.o
+m_pseudo2D.o: m_readinfile.o m_wtime.o makefile mod_fftw3.o
 m_read_bathymetry.o: makefile mod_dimensions.o
 m_readinfile.o: m_mkinfile.o m_mpi_decomp_init.o makefile mod_dimensions.o
 m_readrestart.o: m_inflow_turbulence_init.o m_mpi_decomp_init.o m_readinfile.o makefile mod_D3Q27setup.o mod_dimensions.o mod_turbines.o

@@ -4,11 +4,11 @@ module m_inflow_turbulence_init
    integer :: nturb_perim=0
 
    integer, allocatable :: iturb_i(:), iturb_j(:), iturb_s(:), iturb_face(:)
-   real,    allocatable :: uu(:,:,:), vv(:,:,:), ww(:,:,:), rr(:,:,:)
+   real,    allocatable :: uu(:,:,:), vv(:,:,:), ww(:,:,:)
 
 #ifdef _CUDA
    attributes(device) :: iturb_i,iturb_j,iturb_s,iturb_face
-   attributes(device) :: uu,vv,ww,rr
+   attributes(device) :: uu,vv,ww
 #endif
 
 contains
@@ -22,9 +22,8 @@ subroutine inflow_turbulence_init
    ! to store their local (i,j) indices, global perimeter index s, and face ID.
    ! Each corner is visited once.
    !
-   ! Allocate and zero uu, vv, ww (velocity perturbations) and rr (auxiliary
-   ! random field) for time slices 0:nrturb. CUDA builds store these buffers
-   ! and the point map on the GPU.
+   ! Allocate and zero uu, vv, ww (velocity perturbations) for time slices 0:nrturb.
+   ! CUDA builds store these buffers and the point map on the GPU.
    !
    ! inflow_turbulence_update fills the buffers with correlated random fields.
    ! At each step, the forcing kernel uses the face ID and wind direction to
@@ -104,7 +103,6 @@ subroutine inflow_turbulence_init
    allocate(uu(nturb_perim,nz,0:nrturb))
    allocate(vv(nturb_perim,nz,0:nrturb))
    allocate(ww(nturb_perim,nz,0:nrturb))
-   allocate(rr(nturb_perim,nz,0:nrturb))
 
    ! Second pass: local mapping.  Face identifiers are
    ! 1=bottom(y-min), 2=right(x-max), 3=top(y-max), 4=left(x-min).
@@ -169,7 +167,7 @@ subroutine inflow_turbulence_init
    iturb_face=face_h
    deallocate(i_h,j_h,s_h,face_h)
 
-   uu=0.0; vv=0.0; ww=0.0; rr=0.0
+   uu=0.0; vv=0.0; ww=0.0
 
 end subroutine inflow_turbulence_init
 

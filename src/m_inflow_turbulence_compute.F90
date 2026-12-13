@@ -1,6 +1,6 @@
 module m_inflow_turbulence_compute
 contains
-subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
+subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
    use m_pseudo2D
    use m_tecfld
    use m_readinfile, only : p2l,uini
@@ -10,7 +10,6 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
    real, intent(inout) :: uu(ny_here,nz,0:nrturb)
    real, intent(inout) :: vv(ny_here,nz,0:nrturb)
    real, intent(inout) :: ww(ny_here,nz,0:nrturb)
-   real, intent(inout) :: rr(ny_here,nz,0:nrturb)
    real :: cor1, cor2
    real :: hub_speed, streamwise_length, timecor, innovation_weight
    real, parameter :: streamwise_cells=5.3
@@ -58,7 +57,6 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
       uu(:,:,0)=uu(:,:,nrturb)
       vv(:,:,0)=vv(:,:,nrturb)
       ww(:,:,0)=ww(:,:,nrturb)
-      rr(:,:,0)=rr(:,:,nrturb)
    endif
 
    n1=ny_here
@@ -71,34 +69,26 @@ subroutine inflow_turbulence_compute(uu,vv,ww,rr,ny_here,nz,nrturb,lfirst)
    n1=ny_here; n2=nz
    call pseudo2d(ww(:,:,n0:nrturb),ny_here,nz,nrturb+nn,cor1,cor2,dx,dy,n1,n2,dir,.false.)
 
-   n1=ny_here; n2=nz
-   call pseudo2d(rr(:,:,n0:nrturb),ny_here,nz,nrturb+nn,cor1,cor2,dx,dy,n1,n2,dir,.false.)
-
    do i=1,nrturb
       uu(:,:,i)=timecor*uu(:,:,i-1)+innovation_weight*uu(:,:,i)
       vv(:,:,i)=timecor*vv(:,:,i-1)+innovation_weight*vv(:,:,i)
       ww(:,:,i)=timecor*ww(:,:,i-1)+innovation_weight*ww(:,:,i)
-      rr(:,:,i)=timecor*rr(:,:,i-1)+innovation_weight*rr(:,:,i)
 
       aveu=sum(uu(:,:,i))/real(ny_here*nz)
       avev=sum(vv(:,:,i))/real(ny_here*nz)
       avew=sum(ww(:,:,i))/real(ny_here*nz)
-      aver=sum(rr(:,:,i))/real(ny_here*nz)
 
       uu(:,:,i)=uu(:,:,i)-aveu
       vv(:,:,i)=vv(:,:,i)-avev
       ww(:,:,i)=ww(:,:,i)-avew
-      rr(:,:,i)=rr(:,:,i)-aver
 
       varu=sqrt(sum(uu(:,:,i)**2)/real(ny_here*nz-1))
       varv=sqrt(sum(vv(:,:,i)**2)/real(ny_here*nz-1))
       varw=sqrt(sum(ww(:,:,i)**2)/real(ny_here*nz-1))
-      varr=sqrt(sum(rr(:,:,i)**2)/real(ny_here*nz-1))
 
       uu(:,:,i)=uu(:,:,i)/varu
       vv(:,:,i)=vv(:,:,i)/varv
       ww(:,:,i)=ww(:,:,i)/varw
-      rr(:,:,i)=rr(:,:,i)/varr
    enddo
 !   call tecfld('tec_turb',ny_here,nz,nrturb,uu)
 end subroutine

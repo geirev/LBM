@@ -6,6 +6,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    use mod_dimensions, only : nx,ny,nz,nyg
    use m_inflow_turbulence_init, only : iturb_pos,nturb_perim
    use m_inflow_turbulence_compute
+   use m_wtime
 #ifdef MPI
    use mpi
    use m_mpi_decomp_init, only : mpi_rank,mpi_nprocs
@@ -45,6 +46,8 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    real, allocatable :: last_host(:,:), block_host(:,:,:)
 #endif
 #endif
+   integer, parameter :: icpu=19
+   call cpustart()
 
    ! Forcing perimeter: iturb_pos=0 is on the boundary fluid nodes.
    i0  = 1+iturb_pos
@@ -271,6 +274,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,rr,nrturb,lfirst)
    endif
 
 #endif
+   call cpufinish(icpu)
 
 contains
 

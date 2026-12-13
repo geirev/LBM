@@ -1,44 +1,49 @@
 # Release notes
 
-## Dec 2026 — GPU kernel optimisation and improved external forcing
+## December 2026 — GPU kernel performance improvements
 
-The collision, recursive regularization, Vreman turbulence closure, external forcing, and turbine aerodynamic calculations have been substantially
-optimized to reduce computational cost, GPU register usage, and global-memory traffic.
+The CUDA Fortran LBM kernels have been substantially optimised through compact second- and third-order Hermite representations, reuse of second-order moments in the Vreman SGS model, fused collision and regularisation, analytical exact-difference forcing integrated into the collision kernel, and warp-based streaming and macroscopic moment calculations. Diagnostic halo management has also been consolidated in the diagnostic routine.
 
-### Collision and regularization
+### Performance benchmarks
 
--Exploited the symmetry of the second- and third-order Hermite tensors on the D3Q27 lattice. The compact representations `H2compact` and `H3compact`
-contain only six and seven independent components, respectively.
-- Reused the second-order non-equilibrium moments from the recursive regularization in the Vreman turbulence closure, eliminating redundant moment
-  calculations.
-- Combined the reconstruction of the regularized non-equilibrium distribution with the collision step, eliminating the intermediate `tmpneq` array.
+Seven Git commits were benchmarked on the RTX 5090 Laptop GPU using the same ALM simulation configuration and GPU performance setting. All timings are measured in seconds; no GPU-power or turbine-cost normalization is applied.
 
-### External forcing
+| Commit | Optimisation | Postcoll | Forcing | Drift + macrovars | Total | Speedup |
+|---|---|---:|---:|---:|---:|---:|
+| `7954705` | Baseline (optimised turbine forcing) | 307.02 | 108.98 | 124.47 | 584.39 | 1.00x |
+| `fb07dd3` | Compact Hermite tensors and Vreman | 141.61 | 133.91 | 127.93 | 449.28 | 1.30x |
+| `f474b0c` | Fused collision and regularisation | 156.36 | 141.28 | 131.58 | 477.20 | 1.22x |
+| `6925c99` | Analytical forcing | 152.57 | 139.71 | 129.64 | 468.28 | 1.25x |
+| `c0eedf2` | Fused collision and forcing | 165.76 | — | 135.42 | 350.22 | 1.67x |
+| `4bce341` | Warp-based drift and macrovars | 141.50 | — | 123.31 | 311.89 | 1.87x |
+| `bf73eb5` | Updated diagnostic halos | 140.75 | — | 123.34 | 311.28 | 1.88x |
 
-- Reformulated the Kupershtokh exact-difference forcing using analytical expressions for the equilibrium difference, avoiding the subtraction of two
-  nearly identical equilibrium distributions.
-- Integrated external forcing into the post-collision kernel, eliminating a separate kernel launch and an additional read and write of the distribution
-  functions.
-- Third-order forcing is now used by default when ibgk=3.
+A dash indicates forcing is included in the postcollision kernel.
 
+### Computational components
 
-### Turbine aerodynamics
+| Component | Baseline (s) | Final (s) | Time reduction |
+|---|---:|---:|---:|
+| Collision and forcing | 416.00 | 140.75 | 66.2% |
+| Drift and macrovars | 124.47 | 123.34 | 0.9% |
+| **Combined LBM kernels** | **540.47** | **264.09** | **51.1%** |
+| Turbine calculations | 8.90 | 9.22 | -3.6% |
+| Boundary conditions | 12.32 | 13.64 | -10.7% |
+| Tracer advection | 13.56 | 14.60 | -7.7% |
+| Buoyancy forcing | 6.46 | 6.74 | -4.3% |
+| Turbulence forcing and application | 2.06 | 2.36 | -14.8% |
+| **Total simulation** | **584.39** | **311.28** | **46.7%** |
 
-- Replaced repeated searches for actuator-point indices with direct indexing, eliminating a significant computational bottleneck, particularly for the
-  rotating actuator disk model.
-- Reorganized the aerodynamic force calculation into a common implementation for the actuator line and rotating actuator disk models, with the
-  near-wake smearing correction applied separately when enabled.
+Negative reductions indicate increased measured execution time. The compact Hermite implementation reduced postcollision time by 53.9%. Fusing
+collision and forcing subsequently reduced their combined cost by 43.3% relative to the preceding commit. The warp-based drift and macrovars merger
+reduced their combined cost by 8.9% relative to its immediate predecessor; the concurrent reduction in postcollision time cannot be attributed to the
+merger alone without profiling. The intermediate collision/regularisation fusion initially increased runtime.
 
-### Performance and numerical verification
+Overall, the combined LBM kernels are **2.05 times faster**, and the complete simulation is **1.88 times faster** (46.7% less execution time). The
+baseline already includes the turbine forcing optimisations, so earlier turbine improvements are not included in these speedups.
 
-- Reduced the register usage of the CUDA post-collision kernel from 150 to 64 registers per thread, despite incorporating the external forcing
-  calculation. The merged kernel has no register spilling.
-- Merging collision and forcing reduced their combined execution time by approximately 42% and the total simulation time by approximately 20% in a long
-  rotating actuator disk benchmark on an NVIDIA RTX 5090 Laptop GPU.
-- The LBM kernel optimizations reduced the total simulation time from approximately 638 to 398 seconds, corresponding to a reduction of approximately
-  38% and a speedup of 1.60.
-- Regression tests with the second-order forcing formulation show differences consistent with single-precision round-off errors, with a mean absolute
-  difference of approximately `2.4E-08` and a maximum absolute difference below `1.0E-06` after 200 time steps.
+These are single-run measurements; small timing differences may reflect GPU execution variability. Diagnostic output and MPI communication were
+inactive, so their performance and correctness are not established by these benchmarks.
 
 ## Nov 2026 — Vertical inflow shear, bottom wall model, and actuator-line smearing correction
 

@@ -82,7 +82,7 @@ subroutine cpuprint()
        'final stuff',         & ! 16
        'compute_f(neq)',      & ! 17
        'post coll',           & ! 18
-       '---------',           & ! 19
+       'compute turbulence',  & ! 19
        '---------',           & ! 20
        'turbine_distribute',  & ! 21
        'turbine_point_forc',  & ! 22

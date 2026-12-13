@@ -67,7 +67,7 @@ m_inflow_turbulence_compute.o: m_pseudo2D.o m_readinfile.o m_tecfld.o makefile
 m_inflow_turbulence_forcing_kernel.o: m_inflow_turbulence_init.o makefile mod_dimensions.o
 m_inflow_turbulence_forcing.o: m_inflow_turbulence_forcing_kernel.o m_inflow_turbulence_init.o m_readinfile.o m_wtime.o makefile mod_dimensions.o
 m_inflow_turbulence_init.o: m_mpi_decomp_init.o m_readinfile.o makefile mod_dimensions.o
-m_inflow_turbulence_update.o: m_inflow_turbulence_compute.o m_inflow_turbulence_init.o m_mpi_decomp_init.o makefile mod_dimensions.o
+m_inflow_turbulence_update.o: m_inflow_turbulence_compute.o m_inflow_turbulence_init.o m_mpi_decomp_init.o m_wtime.o makefile mod_dimensions.o
 m_inipert_kernel.o: makefile mod_dimensions.o
 m_inipert.o: m_mpi_decomp_init.o m_readinfile.o makefile mod_dimensions.o
 m_liftdrag.o: makefile mod_turbine_def.o

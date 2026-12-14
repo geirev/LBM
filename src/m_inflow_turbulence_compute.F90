@@ -71,6 +71,9 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
       call pseudo2D_prepare_fast(ny_here,nz,3)
    endif
 
+#ifdef _OPENMP
+   call omp_set_dynamic(.false.)
+#endif
 !$omp parallel sections num_threads(3) default(shared) private(n1,n2)
 !$omp section
 #ifdef _OPENMP

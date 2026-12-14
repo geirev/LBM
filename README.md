@@ -3,7 +3,7 @@ This repository contains a 3D implementation of a Lattice-Boltzmann model on a D
 I (Geir Evensen) have received support from [EQUINOR](https://www.equinor.com), the [UrbanAIR](https://www.urbanair-project.eu/) project,
 and [NORCE](https://www.norceresearch.no) while developing the code.
 
-The Fortran code supports serial and OpenMP CPU execution, as well as CUDA Fortran on NVIDIA GPUs. MPI supports distributed runs on CPUs and GPUs. The code uses single precision by default and can also be built in double precision.
+The Fortran code supports serial and OpenMP CPU execution, as well as CUDA Fortran on NVIDIA GPUs. MPI supports distributed runs on CPUs and GPUs. The code uses single precision by default and can also be built in double precision. OpenMP is enabled by default (`MP=1`).
 
 The collision operator is a single relaxation time with relaxation to a third-order Hermite expansion of the equilibrium distribution similar to the approach taken by
 [Jacob et al (2018)](https://hal.science/hal-02114308) and [Feng et al, (2018)](https://doi.org/10.1029/2020MS002107), but excluding the hybrid regularization using
@@ -19,7 +19,9 @@ The code allows solid bodies within the domain, for example to simulate flow aro
 Wind-farm simulations support multiple turbines with external blade geometry and airfoil data, rotor yaw and tilt, and dynamic turbine control. The code provides an actuator line model with an optional near-wake smearing correction and a rotating actuator disk model.
 
 Inflow turbulence is mimicked or introduced at a section inside the inflow boundary at i=1 (typically at the slice i=10) by applying a smooth in space
-and time, pseudo-random force on the fluid.
+and time, pseudo-random force on the fluid. The generator uses FFTW with persistent plans and precomputed spectral amplitudes, and generates the three velocity components concurrently using OpenMP.
+
+The optimised CUDA implementation combines collision, regularisation and exact-difference forcing in one kernel, and uses warp-based fused streaming and macroscopic moment calculations. The December 2026 benchmark achieved a 2.03x speedup in accumulated simulation time and a 5.98x speedup in turbulence generation on the RTX 5090 Laptop GPU; see the [release notes](RELEASE_NOTES.md) for the benchmark configuration and limitations.
 
 The model also allows including buoyancy forcing by advecting potential temperature as a passive tracer.
 
@@ -183,11 +185,13 @@ Plain `make` also shows the case table and build options. Supply `CASE` on the c
 
 | Configuration | Command |
 | --- | --- |
-| City2 on one CPU core (gfortran) | `make -j8 CASE=12 GFORTRAN=1` |
+| City2 on one CPU core (gfortran) | `make -j8 CASE=12 GFORTRAN=1 MP=0` |
 | City2 with OpenMP (gfortran) | `make -j8 CASE=12 GFORTRAN=1 MP=1` |
 | City2 on one NVIDIA GPU | `make -j8 CASE=12 CUDA=1` |
 | Dudgeon at 5 m with CUDA and MPI on A100 | `make -j8 CASE=2 CUDA=1 MPI=1 GPU_ARCH=cc80` |
 | Turbine smearing test in double precision on RTX 5090 | `make -j8 CASE=9 CUDA=1 GPU_ARCH=cc120 DP=1` |
+
+OpenMP is enabled by default for CPU and CUDA builds (`MP=1`). Use `MP=0` to disable OpenMP, and clean the build before changing this setting. The `-j8` option controls compilation jobs, not simulation threads.
 
 CUDA uses `GPU_ARCH=ccnative` by default. Set `GPU_ARCH=cc80,cc120` to build for both listed architectures. The source selects the lattice unless you pass `D3Q19=1`. For NetCDF output, pass `NETCDF=1` and set `NCFDIR` to the installation prefix if needed.
 
@@ -197,25 +201,6 @@ Running in single precision is about 3 faster than using double precision.
 
 Running on the D3Q19 lattice reduces the CPU time with around 40 % but seems to introduce some noise for high Reynolds number flow.
 
-A test running 200 time steps on single CPU, with OPEN-MP, and GPU for a domain of 121x121x928 gave the following wall times. The commands in this historical benchmark predate the `CASE` option:
-
-```bash
-single-core     (gfortran)  :  753.83 s   (make -B GFORTRAN=1)
-single-core     (nvfortran) : 1096.98 s   (make -B)
-open-mp 18 cores (nvfortran):  176.39 s   (make -B MP=1)
-open-mp 24 cores (gfortran) :  140.07 s   (make -B GFORTRAN=1 MP=1)
-GPU             (nvfortran) :    7.00 s   (make -B CUDA=1)
-```
-The simulations were run on a "Lenovo Legion 7 Pro" laptop with a "Core Ultra 9 275 HX" (having 24 independent cores)
-and the gpu card is "Nvidia RTX 5090."
-
-
-<p align="center">
-<img src="plots/gpu.png" width="500">
-</p>
-
-This plot clearly shows that GPU is the optimal choice for heavy simulations, while CPU scaling beyond 10-16 cores is inefficient.
-Also, for single core and OPEN-MP gfortran is faster than nvfortran with the compiler flags currently used.
 
 ## 4. Run the code
 
@@ -231,11 +216,27 @@ If `infile.in` is missing, `boltzmann` generates a template. Edit that template 
 
 For vertical inflow shear or a bottom wall model, set the `wind_profile` and `wall_model` flags and supply `zref` and `z0` in metres. For the bottom wall model, use a free-slip lower boundary. For actuator-line smearing correction, enable the first logical switch on the `Smearing Prandtl` line in the turbine input. See the [release notes](RELEASE_NOTES.md) for details.
 
-Run a single-GPU build with `boltzmann`. For CPU runs, set `ulimit -s unlimited` before starting and set `OMP_NUM_THREADS` for OpenMP builds. For MPI runs, use one rank per configured tile. For example, the 5 m Dudgeon case (`CASE=2`) uses eight ranks.
+### OpenMP and inflow turbulence generation
+
+Run a single-GPU build with `boltzmann`. With OpenMP enabled, the turbulence generator explicitly requests three threads and disables dynamic team-size adjustment. No external OpenMP environment variables are required for this operation, provided three threads are available. Thread affinity and placement use the runtime defaults unless explicitly configured. For CPU runs, set `ulimit -s unlimited` before starting and use `OMP_NUM_THREADS` to control other OpenMP regions; the turbulence region requests three threads independently.
+
+Set `reproducible_turbulence` to `T` in `infile.in` to enable reproducible random-phase generation. This is automatically enabled when `ltesting=T`; otherwise the default is `F` for production runs. When migrating an older input file, generate a fresh template and transfer the settings.
+
+### MPI and Slurm
+
+For MPI runs, use one rank per configured tile. For example, the 5 m Dudgeon case (`CASE=2`) uses eight ranks.
 
 ```bash
 mpirun -np 8 boltzmann
 ```
+
+For Slurm GPU jobs with OpenMP enabled, include the following directive in the job script before executable commands:
+
+```bash
+#SBATCH --cpus-per-task=3
+```
+
+This reserves three CPU slots per MPI task (or for the single task in a non-MPI job). Ensure the site's CPU binding permits all three threads to run. Keep the existing node, GPU, memory and task allocations appropriate for the case. For an MPI build, launch with the site's supported MPI launcher, for example `srun boltzmann` on a suitably configured cluster. No `OMP_NUM_THREADS`, `OMP_DYNAMIC`, `OMP_PROC_BIND` or `OMP_PLACES` exports are required for turbulence generation. For CPU-only simulations, allocate and configure additional threads as appropriate for the other OpenMP regions.
 
 In the case table, `ny` is the number of grid cells per tile and `nyg = ntiles * ny` is the global number in the `j` direction.
 

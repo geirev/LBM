@@ -1,7 +1,7 @@
 # LBM quickstart
 
 Choose a compiled grid, generate an input file in a separate run directory, then set the geometry, flow conditions and optional turbines. The examples
-use the layout in [geirev/LBM](https://github.com/geirev/LBM) at commit `f729f32`. See [README.md](README.md) for installation details.
+use the layout in [geirev/LBM](https://github.com/geirev/LBM) with the December 2026 updates. See [README.md](README.md) for installation details.
 
 ## 1. Build the model
 
@@ -23,15 +23,16 @@ Plain `make` also shows the case table. Supply `CASE` explicitly to build. The e
 | --- | --- |
 | `CASE=N` | Compile-time grid and tile layout in [src/mod_dimensions.F90](src/mod_dimensions.F90). |
 | `CUDA=1`, `GPU_ARCH=...` | NVIDIA GPU build. The default `ccnative` detects the local GPU. Use `cc80` for A100 or `cc120` for RTX 5090, especially when building on a different machine. |
-| `GFORTRAN=1`, `MP=1` | GNU Fortran CPU build and optional OpenMP. Example: `make -j8 CASE=12 GFORTRAN=1 MP=1`. |
+| `GFORTRAN=1` | GNU Fortran CPU build. Example: `make -j8 CASE=12 GFORTRAN=1`. |
+| `MP=1`, `MP=0` | OpenMP is enabled by default for CPU and CUDA builds. Use `MP=0` to disable it. |
 | `MPI=1` | Build with the `mpif90` wrapper. Use for cases with multiple tiles. |
 | `DP=1`, `D3Q19=1` | Double precision or D3Q19. The default is single precision with D3Q27. |
 | `NETCDF=1`, `NCFDIR=/path/to/netcdf` | Build with NetCDF Fortran support and set its installation prefix if needed. |
 | `BINDIR=/absolute/path` | Install the executable in a different directory. Useful for keeping builds for different cases. |
-| `-j8` | Run up to eight build jobs. MPI ranks are set at launch. |
+| `-j8` | Run up to eight build jobs. This controls compilation only, not runtime threads or MPI ranks. |
 
 Run `make clean` in `src/` before changing the case or compiler flags. Omit switches you want disabled. The Makefile tests whether options such as
-`CUDA` and `MPI` are defined, so `CUDA=0` still enables CUDA.
+`CUDA` and `MPI` are defined, so `CUDA=0` still enables CUDA. OpenMP is an exception: explicitly use `MP=0` to disable it.
 
 For a new grid, start from the closest preset or add a branch to `src/mod_dimensions.F90` and update its unknown-case error message. Set `nx`, `nz`,
 the per-tile width `ny` and `ntiles`. The global width is `nyg = ntiles*ny`. Use `ntiles=1` for a non-MPI build. Choose the physical grid spacing
@@ -54,7 +55,22 @@ regardless of the compiled case.
 
 Edit the values in place. The reader expects positional records, so keep the section headers, line order and leading space before the averaging switch.
 Keep labels after `!`. For an initial run, use `nt0=0`, a short `nt1` such as `100`, and `ldump=T`. Then run `boltzmann` again for a single-GPU or CPU
-build. For a CPU run, set `ulimit -s unlimited` if needed and set `OMP_NUM_THREADS` for OpenMP.
+build. For a CPU run, set `ulimit -s unlimited` if needed and set `OMP_NUM_THREADS` to control the other OpenMP regions.
+
+### OpenMP and inflow turbulence
+
+With the default OpenMP build, the CPU-based inflow turbulence generator requests three threads automatically, one for each velocity component,
+with dynamic thread adjustment disabled. No external OpenMP environment variables are required for normal GPU runs. Ensure that three CPU cores
+are available to the process. The actual team size is reported when turbulence generation starts. With `MP=0`, turbulence generation is serial.
+Thread affinity and placement are left to the runtime and scheduler.
+
+The generator uses precomputed spectral amplitudes and persistent FFTW plans. Set `reproducible_turbulence=T` in the current input template
+when repeatable random-phase generation is needed. The default is `F` for production runs; `ltesting=T` automatically enables reproducible
+mode for regression testing. This does not imply bitwise-identical solutions across different hardware or compiler configurations.
+When migrating older input files, generate a fresh template in a separate directory and transfer the settings, preserving record order.
+
+The CUDA implementation also uses fused collision and forcing and warp-based streaming and macroscopic moment calculations.
+See [RELEASE_NOTES.md](RELEASE_NOTES.md) for implementation details and benchmarks.
 
 ### Input options in template order
 
@@ -169,8 +185,18 @@ make -j8 CASE=2 CUDA=1 MPI=1 GPU_ARCH=cc80
 From the prepared run directory inside a GPU allocation, launch with `mpirun -np 8 boltzmann` or use your site's Slurm launcher. For example, a Slurm allocation with four GPUs per node can use one rank per GPU.
 
 ```sh
-srun --nodes=2 --ntasks=8 --ntasks-per-node=4 --gpus-per-task=1 --label boltzmann
+srun --nodes=2 --ntasks=8 --ntasks-per-node=4 --cpus-per-task=3 --gpus-per-task=1 --label boltzmann
 ```
+
+For Slurm batch jobs with inflow turbulence, request three CPU cores per MPI rank (also for single-GPU jobs):
+
+```bash
+#SBATCH --cpus-per-task=3
+```
+
+Request the same CPU allocation in an interactive job. The three-thread turbulence team is configured internally; no OpenMP environment exports
+are needed. For CPU-only simulations, configure `OMP_NUM_THREADS` separately to match the allocated resources for other parallel regions.
+GPU counts, rank counts and launcher options must match the local cluster configuration.
 
 The executable maps node-local ranks to visible CUDA devices. Verify the rank, host and GPU assignments printed at startup. With per-task GPU
 visibility, ranks on different physical GPUs can each print device `0`. If the machine has fewer GPUs than tiles, multiple ranks can share a GPU when
@@ -180,12 +206,12 @@ physics.
 
 ## 5. Check the first run
 
-Review startup output for grid size, scaling, geometry, turbine positions and MPI mapping. Run a few timesteps and inspect the solid mask and flow
+Review startup output for grid size, scaling, geometry, turbine positions and MPI mapping. When inflow turbulence is enabled in an OpenMP build, verify that the reported turbulence team size is three. Run a few timesteps and inspect the solid mask and flow
 fields in `output/`. With `itecout=2` in a Tecplot build, load the grid file with the matching tile's solution files. With `itecout=0`, each full field
 includes grid indices and the solid mask. Check turbine power and rotor-speed diagnostics for turbine runs. Restart files are under `restart/`. To
 continue, keep a compatible build and input, set `nt0` to an available checkpoint step, and increase `nt1`.
 
-## 5. Plotting
+## 6. Plotting
 The current code version outputs Tecplot plt files read by tec360.
 
 An alternative to Tecplot is the open-source program Paraview which also reads Tecplot files. However ensure that the option `tecout` is set to `0` to

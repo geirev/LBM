@@ -1,77 +1,120 @@
 # Release notes
 
-## December 2026 — GPU kernel performance improvements
+## December 2026 — GPU kernel and inflow turbulence performance improvements
 
 The CUDA Fortran LBM kernels have been substantially optimised through compact second- and third-order Hermite representations, reuse of second-order moments in the Vreman SGS model, fused collision and regularisation, analytical exact-difference forcing integrated into the collision kernel, and warp-based streaming and macroscopic moment calculations. Diagnostic halo management has also been consolidated in the diagnostic routine.
 
+The CPU-based inflow turbulence generator has also been optimised using precomputed spectral amplitudes, persistent FFTW plans, and OpenMP parallel sections for the three velocity components. Optional reproducible random-phase generation supports regression testing.
+
+### Build and runtime configuration
+
+- OpenMP is now enabled by default (`MP=1`) for CPU and CUDA builds. Use `MP=0` for a build without OpenMP and clean before switching settings.
+- The inflow turbulence generator explicitly requests three OpenMP threads, one for each velocity component, and disables dynamic team-size adjustment. External OpenMP environment variables are not required for this region. Thread affinity and placement remain under runtime or scheduler control.
+- For GPU jobs submitted through Slurm, reserve three CPU slots per task by adding the following directive to the job script:
+
+  ```bash
+  #SBATCH --cpus-per-task=3
+  ```
+
+  For MPI runs, retain one rank per configured tile and ensure CPU binding allows the requested team to execute. See [README.md](README.md) for compilation and runtime instructions.
+- The `reproducible_turbulence` input flag defaults to `F` and is automatically enabled for regression tests (`ltesting=T`). It uses reproducible random-phase generation while retaining parallel component calculations.
+- A one-thread-per-cell fused streaming alternative was tested but was slower than the retained warp-based kernel (10.05 versus 6.21 s in the short regression test). The population-first array layout is retained.
+
+A subsequent short regression run in a clean terminal, without explicit OpenMP environment settings, measured 0.86555 s for turbulence generation, compared with 0.86808 s with explicit settings. The mean and maximum absolute errors against the reference were 1.1156e-8 and 7.6741e-7, respectively. These results support the default runtime configuration on the laptop; the actual team size should be checked in the startup diagnostic. This is a separate test from the long benchmark below, and does not establish MPI performance on the cluster.
+
 ### Performance benchmarks
 
-Seven Git commits were benchmarked on the RTX 5090 Laptop GPU using the same ALM simulation configuration and GPU performance setting. Individual routine timings are measured in seconds; no GPU-power or turbine-cost normalization is applied. The original timing instrumentation excluded turbulence generation. To estimate complete execution times, 62.71695 s (measured in a subsequent run) is added to each historical total, assuming unchanged turbulence-generation workload. Corrected totals and associated speedups are therefore estimates.
+Eight Git commits were benchmarked on the RTX 5090 Laptop GPU using the same ALM simulation configuration and GPU performance setting. Historical commits were instrumented with timer 19 where necessary, without changing the numerical algorithms. All commits used `CUDA=1 CASE=7`; the final commit additionally used `MP=1` with three OpenMP threads. All timings below are measured in seconds, without GPU-power or turbine-cost normalisation. The new measurements supersede the previous estimated timing corrections.
 
-| Commit | Optimisation | Postcoll | Forcing | Drift + macrovars | Corrected total | Speedup |
-|---|---|---:|---:|---:|---:|---:|
-| `7954705` | Baseline (optimised turbine forcing) | 307.02 | 108.98 | 124.47 | 647.11 | 1.00x |
-| `fb07dd3` | Compact Hermite tensors and Vreman | 141.61 | 133.91 | 127.93 | 512.00 | 1.26x |
-| `f474b0c` | Fused collision and regularisation | 156.36 | 141.28 | 131.58 | 539.91 | 1.20x |
-| `6925c99` | Analytical forcing | 152.57 | 139.71 | 129.64 | 531.00 | 1.22x |
-| `c0eedf2` | Fused collision and forcing | 165.76 | — | 135.42 | 412.93 | 1.57x |
-| `4bce341` | Warp-based drift and macrovars | 141.50 | — | 123.31 | 374.61 | 1.73x |
-| `bf73eb5` | Updated diagnostic halos | 140.75 | — | 123.34 | 374.00 | 1.73x |
+| Commit | Optimisation | Postcoll | Forcing | Drift + macrovars | Turbulence | Total | Speedup |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `7954705` | Baseline (optimised turbine forcing) | 321.27 | 117.00 | 134.28 | 65.35 | 686.43 | 1.00x |
+| `fb07dd3` | Compact Hermite tensors and Vreman | 147.32 | 142.19 | 138.47 | 64.47 | 542.81 | 1.26x |
+| `f474b0c` | Fused collision and regularisation | 148.63 | 145.10 | 138.98 | 64.67 | 547.64 | 1.25x |
+| `6925c99` | Analytical forcing | 148.44 | 145.54 | 138.19 | 64.36 | 546.66 | 1.26x |
+| `c0eedf2` | Fused collision and forcing | 158.72 | — | 144.12 | 63.63 | 417.66 | 1.64x |
+| `4bce341` | Warp-based drift and macrovars | 148.80 | — | 131.53 | 65.67 | 396.62 | 1.73x |
+| `bf73eb5` | Updated diagnostic halos | 149.14 | — | 131.53 | 65.23 | 396.27 | 1.73x |
+| `514f941` | Optimised turbulence generator | 146.08 | — | 130.81 | 10.94 | 337.50 | 2.03x |
 
-A dash indicates forcing is included in the postcollision kernel.
+A dash indicates forcing is included in the postcollision kernel. Total is the accumulated main-routine timing, including initialisation and turbulence generation.
+
+### Independent wall-clock measurements
+
+| Commit | Time stepping (s) | Elapsed (s) | Elapsed speedup |
+|---|---:|---:|---:|
+| `7954705` | 685.80 | 697.44 | 1.00x |
+| `fb07dd3` | 542.18 | 553.84 | 1.26x |
+| `f474b0c` | 547.02 | 558.64 | 1.25x |
+| `6925c99` | 546.03 | 557.57 | 1.25x |
+| `c0eedf2` | 417.04 | 428.71 | 1.63x |
+| `4bce341` | 396.00 | 407.75 | 1.71x |
+| `bf73eb5` | 395.64 | 407.39 | 1.71x |
+| `514f941` | 337.23 | 349.22 | 2.00x |
 
 ### Computational components
 
 | Component | Baseline (s) | Final (s) | Time reduction |
 |---|---:|---:|---:|
-| Collision and forcing | 416.00 | 140.75 | 66.2% |
-| Drift and macrovars | 124.47 | 123.34 | 0.9% |
-| **Combined LBM kernels** | **540.47** | **264.09** | **51.1%** |
-| Turbine calculations | 8.90 | 9.22 | -3.6% |
-| Boundary conditions | 12.32 | 13.64 | -10.7% |
-| Tracer advection | 13.56 | 14.60 | -7.7% |
-| Buoyancy forcing | 6.46 | 6.74 | -4.3% |
-| Turbulence forcing and application | 2.06 | 2.36 | -14.8% |
-| Turbulence generation (estimated) | 62.72 | 62.72 | 0.0% (assumed) |
-| **Corrected total simulation** | **647.11** | **374.00** | **42.2%** |
+| Collision and forcing | 438.28 | 146.08 | 66.7% |
+| Drift and macrovars | 134.28 | 130.81 | 2.6% |
+| **Combined LBM kernels** | 572.56 | 276.90 | 51.6% |
+| Turbine calculations | 11.38 | 11.17 | 1.9% |
+| Boundary conditions | 12.74 | 13.60 | -6.8% |
+| Tracer advection | 14.65 | 14.96 | -2.1% |
+| Buoyancy forcing | 6.49 | 6.68 | -3.1% |
+| Turbulence forcing and application | 2.62 | 2.96 | -13.0% |
+| Turbulence generation | 65.35 | 10.94 | 83.3% |
+| **Total simulation** | **686.43** | **337.50** | **50.8%** |
 
-Negative reductions indicate increased measured execution time. The compact Hermite implementation reduced postcollision time by 53.9%. Fusing collision and forcing subsequently reduced their combined cost by 43.3% relative to the preceding commit. The warp-based drift and macrovars merger reduced their combined cost by 8.9% relative to its immediate predecessor; the concurrent reduction in postcollision time cannot be attributed to the merger alone without profiling. The intermediate collision/regularisation fusion initially increased runtime.
+Negative reductions indicate increased measured execution time. The compact Hermite implementation reduced postcollision time by 54.1%. Fusing collision and forcing reduced their combined cost by 46.0% relative to the preceding commit. The warp-based drift and macrovars merger reduced their combined cost by 8.7% relative to its immediate predecessor; concurrent changes in postcollision timing cannot be attributed to the merger alone. The intermediate collision/regularisation fusion slightly increased runtime.
 
-Overall, the combined LBM kernels are **2.05 times faster**, and the estimated complete simulation is **1.73 times faster** (42.2% less execution time). The baseline already includes the turbine forcing optimisations, so earlier turbine improvements are not included in these speedups.
+The final turbulence optimisation reduced timer 19 from 65.23 to 10.94 s relative to the preceding commit (5.96x speedup), accounting for 54.29 s of the 58.77 s overall improvement in that step. Turbulence generation now accounts for 3.2% of the total accumulated time, compared with 9.5% at the baseline. The final subtimers 31–34 are diagnostic sums across component work and may overlap under OpenMP; they must not be added to the main-routine total.
 
-These are single-run measurements; small timing differences may reflect GPU execution variability. Diagnostic output and MPI communication were inactive, so their performance and correctness are not established by these benchmarks.
+Overall, the combined LBM kernels are **2.07 times faster**, turbulence generation is **5.98 times faster**, and the complete simulation is **2.03 times faster** (50.8% less accumulated execution time). Independent elapsed time decreased from 697.44 to 349.22 s (2.00x speedup). The baseline already includes earlier turbine forcing optimisations, which are not included in these speedups.
 
-The subsequent run with turbulence generation explicitly timed gave a total accumulated time of 381.73 s, including 62.72 s for turbulence generation (16.5% of time-stepping cost). The difference from the corrected final historical total (374.00 s) reflects differences in the other measured routine timings between runs. Historical corrected totals are not direct wall-clock measurements.
+These are single-run measurements; small timing differences may reflect GPU execution variability. The final comparison includes both algorithmic changes and enabling OpenMP, so it does not isolate their individual contributions. Diagnostic output and MPI communication were inactive, so their performance and correctness are not established by these benchmarks.
+
 
 ## Nov 2026 — Vertical inflow shear, bottom wall model, and actuator-line smearing correction
 
 ### Vertical inflow profile and bottom wall model
 
-- Set `wind_profile` to `T` in `infile.in` to apply a neutral logarithmic vertical profile at the inflow. The prescribed inflow speed is the reference speed at `zref`, and `z0` sets the surface roughness length. Both heights are specified in metres. The generated profile is written to `uvel_shear.dat`.
-- Set `wall_model` to `T` with a free-slip lower boundary, for example `kbnd=22` for free slip at both vertical boundaries. The wall model uses the local horizontal velocity at the first fluid node and a logarithmic wall law to compute surface shear stress. It applies the stress as a horizontal force that opposes the flow in the first fluid layer.
+- Set `wind_profile` to `T` in `infile.in` to apply a neutral logarithmic vertical profile at the inflow. The prescribed inflow speed is the reference speed at `zref`,
+  and `z0` sets the surface roughness length. Both heights are specified in metres. The generated profile is written to `uvel_shear.dat`.
+- Set `wall_model` to `T` with a free-slip lower boundary, for example `kbnd=22` for free slip at both vertical boundaries. The wall model uses the local horizontal
+  velocity at the first fluid node and a logarithmic wall law to compute surface shear stress. It applies the stress as a horizontal force that opposes the flow in the
+  first fluid layer.
 - The profile and wall model are controlled independently on the `wind_profile, wall_model, zref, z0` line in `infile.in`.
 
 ### Actuator-line near-wake smearing correction
 
-- Added the Meyer Forsting near-wake correction for the actuator line model. It corrects the sampled axial and tangential velocities at the blade sections for the effect of Gaussian force spreading before evaluating the blade forces.
-- The default CUDA implementation uses an explicit update. It uses the previous time step's induced-velocity correction to predict circulation at the current step and evaluates the corresponding correction without nonlinear iterations. The CPU implementation uses the iterative method.
+- Added the Meyer Forsting near-wake correction for the actuator line model. It corrects the sampled axial and tangential velocities at the blade sections for the
+  effect of Gaussian force spreading before evaluating the blade forces.
+- The default CUDA implementation uses an explicit update. It uses the previous time step's induced-velocity correction to predict circulation at the current step and
+  evaluates the corresponding correction without nonlinear iterations. The CPU implementation uses the iterative method.
 - The turbine input has separate logical switches for smearing correction and Prandtl tip loss. The smearing correction applies to the actuator line model.
 
 If you are reusing an older `infile.in`, generate a fresh template in a separate run directory and transfer your settings. The input reader expects the new fields in order.
 
 ### Build configuration and scripts
 
-- Select a predefined grid and MPI tile layout at build time with `CASE=N`. From `src/`, plain `make` or `make help` prints the available cases and build options. The case table is generated from `mod_dimensions.F90` by `bin/list_cases.awk`.
+- Select a predefined grid and MPI tile layout at build time with `CASE=N`. From `src/`, plain `make` or `make help` prints the available cases and build options. The
+  case table is generated from `mod_dimensions.F90` by `bin/list_cases.awk`.
 - CUDA builds use `GPU_ARCH=ccnative` by default. Set `GPU_ARCH=cc80` for A100 or `GPU_ARCH=cc120` for RTX 5090 when targeting a specific architecture.
-- The Makefile calls `bin/mksource.sh` to generate the source lists and `bin/mkdepend.pl` to generate Fortran module dependencies. `make tags` uses `bin/tags.sh` to generate Vim-compatible Fortran tags with Perl.
+- The Makefile calls `bin/mksource.sh` to generate the source lists and `bin/mkdepend.pl` to generate Fortran module dependencies. `make tags` uses `bin/tags.sh` to
+  generate Vim-compatible Fortran tags with Perl.
 
 ## Aug 2026 — Second update: Generalized turbine model, external turbine definitions, and turbine control
 
-The turbine implementation has been substantially generalized and reorganized. Hard-coded blade geometry and aerodynamic data have been removed, turbine-type properties have been separated from the state of individual turbines, and turbine geometry and airfoil data are now read from external files. The turbine controller has also been extended to include rotor-speed and collective-pitch control in addition to yaw control.
+The turbine implementation has been substantially generalized and reorganized. Hard-coded blade geometry and aerodynamic data have been removed, turbine-type
+properties have been separated from the state of individual turbines, and turbine geometry and airfoil data are now read from external files. The turbine controller
+has also been extended to include rotor-speed and collective-pitch control in addition to yaw control.
 
 ### Blade geometry and turbine definition
 
-- Added a turbine definition file (`turbine_def.in`) containing rotor dimensions, blade geometry, aerodynamic twist, operating parameters, and references to the corresponding airfoil files.
+- Added a turbine definition file (`turbine_def.in`) containing rotor dimensions, blade geometry, aerodynamic twist, operating parameters, and references to the
+  corresponding airfoil files.
 - Blade geometry is defined by blade-element length (`DC`), radial position (`RELM`), chord, twist, and associated airfoil file.
 - Added consistency checks to ensure that blade elements start at the hub radius and terminate at the specified rotor radius.
 - Blade geometry is read in physical units and automatically converted to lattice units during initialization.

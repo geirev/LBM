@@ -26,7 +26,8 @@ help:
 	@echo "  GPU_ARCH=cc120       Compile for NVIDIA RTX 5090"
 	@echo "  GPU_ARCH=cc80,cc120  Compile for both architectures"
 	@echo "  MPI=1                Enable MPI (mpif90 and -DMPI)"
-	@echo "  MP=1                 Enable OpenMP"
+	@echo "  MP=1                 Enable OpenMP (default)"
+	@echo "  MP=0                 Disable OpenMP"
 	@echo "  DP=1                 Enable double precision"
 	@echo "  GFORTRAN=1           Use gfortran instead of nvfortran"
 	@echo "  D3Q19=1              Define D3Q19 (otherwise lattice selected by source)"
@@ -86,6 +87,9 @@ endif
 ##################################################################
 # Determine CASE to compile
 CASE ?= 12
+
+# Enable OpenMP by default; use MP=0 to disable.
+MP ?= 1
 
 
 ##################################################################

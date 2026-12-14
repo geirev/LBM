@@ -6,7 +6,7 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
    use omp_lib
 #endif
    use m_tecfld
-   use m_readinfile, only : p2l,uini
+   use m_readinfile, only : p2l,uini,reproducible_turbulence
    implicit none
    integer, intent(in) :: ny_here,nz,nrturb
    logical, intent(in) :: lfirst
@@ -60,9 +60,16 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
       ww(:,:,0)=ww(:,:,nrturb)
    endif
 
-   call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,1)
-   call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,2)
-   call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,3)
+   if (lfirst) print '(a,l1)', '   Reproducible turbulence = ',reproducible_turbulence
+   if (reproducible_turbulence) then
+      call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,1)
+      call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,2)
+      call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,3)
+   else
+      call pseudo2D_prepare_fast(ny_here,nz,1)
+      call pseudo2D_prepare_fast(ny_here,nz,2)
+      call pseudo2D_prepare_fast(ny_here,nz,3)
+   endif
 
 !$omp parallel sections num_threads(3) default(shared) private(n1,n2)
 !$omp section

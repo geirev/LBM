@@ -12,7 +12,7 @@ module m_pseudo2D
       complex, allocatable :: x(:,:)
    end type
    type(fft_workspace), save :: work(0:3)
-   public :: pseudo2D_prepare, pseudo2D_prepare_phases
+   public :: pseudo2D_prepare, pseudo2D_prepare_phases, pseudo2D_prepare_fast
 contains
 
 ! Generate complete phase blocks on the calling thread, in component order.
@@ -39,6 +39,13 @@ subroutine pseudo2D_prepare_phases(nx,ny,lde,slot)
    if (ltiming) walltime(31)=walltime(31)+wtime()-tlocal
    end associate
 end subroutine pseudo2D_prepare_phases
+
+! Prepare a workspace without retaining a full phase block.
+subroutine pseudo2D_prepare_fast(nx,ny,slot)
+   integer, intent(in) :: nx,ny,slot
+   call pseudo2D_prepare(nx,ny,slot)
+   if (allocated(work(slot)%phases)) deallocate(work(slot)%phases)
+end subroutine
 
 ! Call preparation and finalization only outside parallel regions.
 subroutine release_workspace(w)
@@ -128,7 +135,7 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
    real a11tmp,a22tmp,a11,a22,a12,torad
   
    real, parameter :: pi=acos(-1.0)
-   logical lm
+   logical lm, precomputed
    real angle, dkroot
    real(kind(1.0D+00)) :: tlocal
 
@@ -211,8 +218,8 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
       if (work(slot)%plan == 0 .or. work(slot)%cached_n1 /= n1 .or. &
           work(slot)%cached_n2 /= n2) error stop 'pseudo2D: prepare workspace before parallel region'
    endif
-   if (slot /= 0) then
-      if (.not.allocated(work(slot)%phases)) error stop 'pseudo2D: prepare phases first'
+   precomputed=allocated(work(slot)%phases)
+   if (precomputed) then
       if (size(work(slot)%phases,3) /= lde) error stop 'pseudo2D: phase block size mismatch'
    endif
    local_times=0.0d0
@@ -232,9 +239,15 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
    enddo
 
    do j=1,lde
-      if (slot == 0) then
+      if (precomputed) then
          if (ltiming) tlocal=wtime()
+         phi=work(slot)%phases(:,:,j)
+         if (ltiming) local_times(32)=local_times(32)+wtime()-tlocal
+      else
+         if (ltiming) tlocal=wtime()
+!$omp critical(pseudo2d_rng)
          call random_number(phi)
+!$omp end critical(pseudo2d_rng)
          if (ltiming) local_times(31)=local_times(31)+wtime()-tlocal
       endif
       if (ltiming) tlocal=wtime()
@@ -244,11 +257,7 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
          q=p
          if (p >= n2/2) q=p-n2
          do l=0,n1/2
-            if (slot == 0) then
-               angle=pi2*phi(l,q)
-            else
-               angle=pi2*work(slot)%phases(l,q,j)
-            endif
+            angle=pi2*phi(l,q)
             x(l,p)=cmplx(ampl(l,p)*cos(angle), &
                          ampl(l,p)*sin(angle),kind=kind(x))
          enddo

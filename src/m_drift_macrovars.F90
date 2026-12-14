@@ -24,8 +24,8 @@ subroutine drift_macrovars(f,feq,rho,u,v,w)
    call cpustart()
 #ifdef _CUDA
    tx=ntx; bx=(nx+tx/32-1)/(tx/32)
-   ty=nty; by=ny
-   tz=ntz; bz=nz
+   ty=nty; by=(ny+ty-1)/ty
+   tz=ntz; bz=(nz+tz-1)/tz
 #endif
    call drift_macrovars_kernel &
 #ifdef _CUDA

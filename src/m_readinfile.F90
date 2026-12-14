@@ -15,6 +15,7 @@ module m_readinfile
    integer  iprt2           ! End of high-frequency output interval
    integer  dprt            ! High-frequency output interval
    logical  ltesting        ! Write minimal Tecplot files if true
+   logical :: reproducible_turbulence = .false. ! becomes true when ltesting=.true.
    integer  irestart        ! Number of steps between restart files
    integer  itecout         ! Tecplot output format:
                             !   0 = full files
@@ -217,6 +218,7 @@ subroutine readinfile()
    read(10,*,err=105,end=105) ltesting
    if (report_input) print '(a,tr7,l1)', &
       'ltesting          = ',ltesting
+   reproducible_turbulence = ltesting
 
    read(10,*,err=105,end=105) ldump
    if (report_input) print '(a,tr7,l1)', &

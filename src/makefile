@@ -185,8 +185,12 @@ ifdef CUDA
 LINKFLAGS+= -cuda -mcmodel=medium -Mlarge_arrays -gpu=$(GPU_ARCH)
 endif
 
-ifdef MP
+ifeq ($(MP),1)
+ifdef GFORTRAN
 LINKFLAGS+= -fopenmp
+else
+LINKFLAGS+= -mp
+endif
 endif
 
 ifdef MPI
@@ -242,25 +246,25 @@ OBJECTS = $(F90SOURCE:.F90=.o) $(F77SOURCE:.F=.o)
 
 .PHONY: all install clean new source depend all touch
 
-all: $(SRC_FILE) $(DEP_FILE) new $(TARGET) install
+all: $(SRC_FILE) $(DEP_FILE) new install
 
 $(TARGET): $(INCFILES) $(OBJECTS)  timer.o
 	@mkdir -p $(BUILD)
 	echo
 	cd ./$(BUILD) ; $(LD) $(LINKFLAGS) -o $(TARGET) $(OBJECTS) timer.o $(LIBDIR) $(LIBS)
 
-install:
+install: $(TARGET)
 	@mkdir -p $(BINDIR)
 	cp $(BUILD)/$(TARGET) $(BINDIR)
 
 clean:
-	cd $(BUILD) ; rm -rf *.o *.mod *.f90 *.cf90 rii_files lib*.a *.bc  $(SRC_FILE)
+	cd $(BUILD) ; rm -rf *.o *.mod *.f90 *.cf90 rii_files lib*.a *.bc  $(SRC_FILE) $(TARGET)
 
 new: depend source tags
 
 timer.o: timer.c
-	cd ./$(BUILD)
-	gcc -c ../src/timer.c -o ./$(BUILD)/timer.o
+	@mkdir -p $(BUILD)
+	gcc -c $(SRC_DIR)/timer.c -o $(BUILD)/timer.o
 
 ################################# Automatic dependency generation
 $(SRC_FILE): $(wildcard $(SRC_DIR)/*.F90) $(wildcard $(SRC_DIR)/*.F)

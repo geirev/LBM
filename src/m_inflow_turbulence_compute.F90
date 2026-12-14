@@ -17,8 +17,6 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
    real :: hub_speed, streamwise_length, timecor, innovation_weight
    real, parameter :: streamwise_cells=5.3
    real :: dx, dy, dir=0.0
-   integer :: i,j,k
-   real :: aveu,avev,avew,varu,varv,varw
    integer n1,n2
    integer n0,nn
 
@@ -62,9 +60,9 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
       ww(:,:,0)=ww(:,:,nrturb)
    endif
 
-   call pseudo2D_prepare(ny_here,nz,1)
-   call pseudo2D_prepare(ny_here,nz,2)
-   call pseudo2D_prepare(ny_here,nz,3)
+   call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,1)
+   call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,2)
+   call pseudo2D_prepare_phases(ny_here,nz,nrturb+nn,3)
 
 !$omp parallel sections num_threads(3) default(shared) private(n1,n2)
 !$omp section
@@ -76,38 +74,34 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
    n1=ny_here; n2=nz
    call pseudo2D(uu(:,:,n0:nrturb),ny_here,nz,nrturb+nn, &
                  cor1,cor2,dx,dy,n1,n2,dir,verbose=lfirst,workspace=1)
+   call correlate_normalize(uu,ny_here,nz,nrturb,timecor,innovation_weight)
 !$omp section
    n1=ny_here; n2=nz
    call pseudo2D(vv(:,:,n0:nrturb),ny_here,nz,nrturb+nn, &
                  cor1,cor2,dx,dy,n1,n2,dir,verbose=.false.,workspace=2)
+   call correlate_normalize(vv,ny_here,nz,nrturb,timecor,innovation_weight)
 !$omp section
    n1=ny_here; n2=nz
    call pseudo2D(ww(:,:,n0:nrturb),ny_here,nz,nrturb+nn, &
                  cor1,cor2,dx,dy,n1,n2,dir,verbose=.false.,workspace=3)
+   call correlate_normalize(ww,ny_here,nz,nrturb,timecor,innovation_weight)
 !$omp end parallel sections
 
+end subroutine inflow_turbulence_compute
+
+recursive subroutine correlate_normalize(a,ny_here,nz,nrturb,timecor,innovation_weight)
+   implicit none
+   integer, intent(in) :: ny_here,nz,nrturb
+   real, intent(inout) :: a(ny_here,nz,0:nrturb)
+   real, intent(in) :: timecor,innovation_weight
+   real :: ave,var
+   integer :: i
    do i=1,nrturb
-      uu(:,:,i)=timecor*uu(:,:,i-1)+innovation_weight*uu(:,:,i)
-      vv(:,:,i)=timecor*vv(:,:,i-1)+innovation_weight*vv(:,:,i)
-      ww(:,:,i)=timecor*ww(:,:,i-1)+innovation_weight*ww(:,:,i)
-
-      aveu=sum(uu(:,:,i))/real(ny_here*nz)
-      avev=sum(vv(:,:,i))/real(ny_here*nz)
-      avew=sum(ww(:,:,i))/real(ny_here*nz)
-
-      uu(:,:,i)=uu(:,:,i)-aveu
-      vv(:,:,i)=vv(:,:,i)-avev
-      ww(:,:,i)=ww(:,:,i)-avew
-
-      varu=sqrt(sum(uu(:,:,i)**2)/real(ny_here*nz-1))
-      varv=sqrt(sum(vv(:,:,i)**2)/real(ny_here*nz-1))
-      varw=sqrt(sum(ww(:,:,i)**2)/real(ny_here*nz-1))
-
-      uu(:,:,i)=uu(:,:,i)/varu
-      vv(:,:,i)=vv(:,:,i)/varv
-      ww(:,:,i)=ww(:,:,i)/varw
+      a(:,:,i)=timecor*a(:,:,i-1)+innovation_weight*a(:,:,i)
+      ave=sum(a(:,:,i))/real(ny_here*nz)
+      a(:,:,i)=a(:,:,i)-ave
+      var=sqrt(sum(a(:,:,i)**2)/real(ny_here*nz-1))
+      a(:,:,i)=a(:,:,i)/var
    enddo
-!   call tecfld('tec_turb',ny_here,nz,nrturb,uu)
-end subroutine
-end module
-
+end subroutine correlate_normalize
+end module m_inflow_turbulence_compute

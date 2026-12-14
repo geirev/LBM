@@ -8,11 +8,37 @@ module m_pseudo2D
       integer(kind=8) :: plan=0
       integer :: cached_n1=0, cached_n2=0
       real, allocatable :: ampl(:,:), phi(:,:), y(:,:)
+      real, allocatable :: phases(:,:,:)
       complex, allocatable :: x(:,:)
    end type
    type(fft_workspace), save :: work(0:3)
-   public :: pseudo2D_prepare
+   public :: pseudo2D_prepare, pseudo2D_prepare_phases
 contains
+
+! Generate complete phase blocks on the calling thread, in component order.
+! Preserve the original random_number array shape, including both Nyquist rows.
+subroutine pseudo2D_prepare_phases(nx,ny,lde,slot)
+   use m_wtime, only: wtime, walltime
+   use m_readinfile, only: ltiming
+   integer, intent(in) :: nx,ny,lde,slot
+   integer :: j,n1,n2
+   real(kind(1.0D+00)) :: tlocal
+   if (slot < 1 .or. slot > 3 .or. lde < 1) error stop 'pseudo2D: invalid phase block'
+   call pseudo2D_prepare(nx,ny,slot)
+   associate(w=>work(slot))
+   n1=w%cached_n1
+   n2=w%cached_n2
+   if (allocated(w%phases)) then
+      if (size(w%phases,3) /= lde) deallocate(w%phases)
+   endif
+   if (.not.allocated(w%phases)) allocate(w%phases(0:n1/2,-n2/2:n2/2,lde))
+   if (ltiming) tlocal=wtime()
+   do j=1,lde
+      call random_number(w%phases(:,:,j))
+   enddo
+   if (ltiming) walltime(31)=walltime(31)+wtime()-tlocal
+   end associate
+end subroutine pseudo2D_prepare_phases
 
 ! Call preparation and finalization only outside parallel regions.
 subroutine release_workspace(w)
@@ -26,6 +52,7 @@ subroutine release_workspace(w)
       w%plan=0
    endif
    if (allocated(w%x)) deallocate(w%x,w%y,w%phi,w%ampl)
+   if (allocated(w%phases)) deallocate(w%phases)
    w%cached_n1=0
    w%cached_n2=0
 end subroutine
@@ -184,6 +211,10 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
       if (work(slot)%plan == 0 .or. work(slot)%cached_n1 /= n1 .or. &
           work(slot)%cached_n2 /= n2) error stop 'pseudo2D: prepare workspace before parallel region'
    endif
+   if (slot /= 0) then
+      if (.not.allocated(work(slot)%phases)) error stop 'pseudo2D: prepare phases first'
+      if (size(work(slot)%phases,3) /= lde) error stop 'pseudo2D: phase block size mismatch'
+   endif
    local_times=0.0d0
    associate(plan=>work(slot)%plan,x=>work(slot)%x,y=>work(slot)%y, &
              phi=>work(slot)%phi,ampl=>work(slot)%ampl)
@@ -201,21 +232,23 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
    enddo
 
    do j=1,lde
-      if (ltiming) tlocal=wtime()
-!$omp critical(pseudo2d_rng)
-      call random_number(phi)
-!$omp end critical(pseudo2d_rng)
-      if (ltiming) then
-         local_times(31)=local_times(31)+wtime()-tlocal
-         tlocal=wtime()
+      if (slot == 0) then
+         if (ltiming) tlocal=wtime()
+         call random_number(phi)
+         if (ltiming) local_times(31)=local_times(31)+wtime()-tlocal
       endif
+      if (ltiming) tlocal=wtime()
 
       ! Construct the complex FFT input directly from the random phases.
       do p=0,n2-1
          q=p
          if (p >= n2/2) q=p-n2
          do l=0,n1/2
-            angle=pi2*phi(l,q)
+            if (slot == 0) then
+               angle=pi2*phi(l,q)
+            else
+               angle=pi2*work(slot)%phases(l,q,j)
+            endif
             x(l,p)=cmplx(ampl(l,p)*cos(angle), &
                          ampl(l,p)*sin(angle),kind=kind(x))
          enddo

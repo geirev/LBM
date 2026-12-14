@@ -3,7 +3,7 @@ This repository contains a 3D implementation of a Lattice-Boltzmann model on a D
 I (Geir Evensen) have received support from [EQUINOR](https://www.equinor.com), the [UrbanAIR](https://www.urbanair-project.eu/) project,
 and [NORCE](https://www.norceresearch.no) while developing the code.
 
-The Fortran code supports serial and OpenMP CPU execution, as well as CUDA Fortran on NVIDIA GPUs. MPI supports distributed runs on CPUs and GPUs. The code uses single precision by default and can also be built in double precision. OpenMP is enabled by default (`MP=1`).
+The Fortran code supports serial and OpenMP CPU execution, as well as CUDA Fortran on NVIDIA GPUs. MPI supports distributed runs on CPUs and GPUs. The code uses single precision by default and can also be built in double precision. CUDA and OpenMP are enabled by default (`CUDA=1`, `MP=1`).
 
 The collision operator is a single relaxation time with relaxation to a third-order Hermite expansion of the equilibrium distribution similar to the approach taken by
 [Jacob et al (2018)](https://hal.science/hal-02114308) and [Feng et al, (2018)](https://doi.org/10.1029/2020MS002107), but excluding the hybrid regularization using
@@ -186,12 +186,13 @@ Plain `make` also shows the case table and build options. Supply `CASE` on the c
 | Configuration | Command |
 | --- | --- |
 | City2 on one CPU core (gfortran) | `make -j8 CASE=12 GFORTRAN=1 MP=0` |
-| City2 with OpenMP (gfortran) | `make -j8 CASE=12 GFORTRAN=1 MP=1` |
-| City2 on one NVIDIA GPU | `make -j8 CASE=12 CUDA=1` |
-| Dudgeon at 5 m with CUDA and MPI on A100 | `make -j8 CASE=2 CUDA=1 MPI=1 GPU_ARCH=cc80` |
-| Turbine smearing test in double precision on RTX 5090 | `make -j8 CASE=9 CUDA=1 GPU_ARCH=cc120 DP=1` |
+| City2 with OpenMP (gfortran) | `make -j8 CASE=12 GFORTRAN=1` |
+| City2 on CPU (nvfortran, OpenMP) | `make -j8 CASE=12 CUDA=0` |
+| City2 on one NVIDIA GPU | `make -j8 CASE=12` |
+| Dudgeon at 5 m with CUDA and MPI on A100 | `make -j8 CASE=2 MPI=1 GPU_ARCH=cc80` |
+| Turbine smearing test in double precision on RTX 5090 | `make -j8 CASE=9 GPU_ARCH=cc120 DP=1` |
 
-OpenMP is enabled by default for CPU and CUDA builds (`MP=1`). Use `MP=0` to disable OpenMP, and clean the build before changing this setting. The `-j8` option controls compilation jobs, not simulation threads.
+CUDA and OpenMP are enabled by default (`CUDA=1`, `MP=1`). Use `CUDA=0` for CPU builds and `MP=0` to disable OpenMP. `GFORTRAN=1` automatically disables CUDA, including for MPI builds, even if `CUDA=1` is supplied. On macOS, GNU Fortran is selected automatically. `GFORTRAN=0` selects NVIDIA Fortran on Linux. Omit `MPI`, `DP`, `D3Q19` and `NETCDF` when disabled: these switches are tested for nonempty definitions, so assigning `0` does not disable them. Clean the build before changing these settings. The `-j8` option controls compilation jobs, not simulation threads.
 
 CUDA uses `GPU_ARCH=ccnative` by default. Set `GPU_ARCH=cc80,cc120` to build for both listed architectures. The source selects the lattice unless you pass `D3Q19=1`. For NetCDF output, pass `NETCDF=1` and set `NCFDIR` to the installation prefix if needed.
 
@@ -201,7 +202,7 @@ Running in single precision is about 3 faster than using double precision.
 
 Running on the D3Q19 lattice reduces the CPU time with around 40 % but seems to introduce some noise for high Reynolds number flow.
 
-A test running 200 time steps on single CPU, with OPEN-MP, and GPU for a domain of 121x121x928 gave the following wall times. The commands in this historical benchmark predate the `CASE` option:
+A test running 200 time steps on single CPU, with OPEN-MP, and GPU for a domain of 121x121x928 gave the following wall times. The commands in this historical benchmark predate the `CASE` option and the CUDA/OpenMP defaults; they are retained for historical reference, not as current build commands:
 
 ```bash
 single-core     (gfortran)  :  753.83 s   (make -B GFORTRAN=1)

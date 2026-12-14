@@ -20,7 +20,8 @@ help:
 	@echo ""
 	@echo "Build options (defined in this Makefile):"
 	@echo "  CASE=N               Select simulation case (default in source: 12, City2)"
-	@echo "  CUDA=1               Enable NVIDIA CUDA Fortran compilation"
+	@echo "  CUDA=1               Enable NVIDIA CUDA Fortran (default)"
+	@echo "  CUDA=0               Disable NVIDIA CUDA Fortran compilation"
 	@echo "  GPU_ARCH=ccnative    Detect GPU architecture (default when CUDA enabled)"
 	@echo "  GPU_ARCH=cc80        Compile for NVIDIA A100"
 	@echo "  GPU_ARCH=cc120       Compile for NVIDIA RTX 5090"
@@ -29,16 +30,18 @@ help:
 	@echo "  MP=1                 Enable OpenMP (default)"
 	@echo "  MP=0                 Disable OpenMP"
 	@echo "  DP=1                 Enable double precision"
-	@echo "  GFORTRAN=1           Use gfortran instead of nvfortran"
+	@echo "  GFORTRAN=1           Use gfortran (automatically disables CUDA)"
 	@echo "  D3Q19=1              Define D3Q19 (otherwise lattice selected by source)"
 	@echo "  NETCDF=1             Enable NetCDF (-DNETCDF and library linkage)"
 	@echo "  NCFDIR=PATH          NetCDF installation prefix (default: HOME)"
 	@echo "  BINDIR=PATH          Installation directory (default: HOME/bin)"
 	@echo ""
 	@echo "Examples:"
-	@echo "  make -j8 CASE=12 CUDA=1"
-	@echo "  make -j8 CASE=2 MPI=1 CUDA=1 GPU_ARCH=cc80"
-	@echo "  make -j8 CASE=9 CUDA=1 GPU_ARCH=cc120 DP=1"
+	@echo "  make -j8 CASE=12"
+	@echo "  make -j8 CASE=12 CUDA=0"
+	@echo "  make -j8 CASE=12 GFORTRAN=1"
+	@echo "  make -j8 CASE=2 MPI=1 GPU_ARCH=cc80"
+	@echo "  make -j8 CASE=9 GPU_ARCH=cc120 DP=1"
 	@echo "  make help             Show this help"
 	@echo "  make clean            Remove compiled files"
 	@echo ""
@@ -67,8 +70,34 @@ SRC_FILE := source.files
 .SUFFIXES: .o .F90 .f90 .F .f .c
 
 
+##################################################################
+# Determine CASE to compile
+CASE ?= 12
+
+# Enable OpenMP by default; use MP=0 to disable.
+MP ?= 1
+
+# Enable CUDA by default; use CUDA=0 to disable.
+CUDA ?= 1
+
+
+# Detect platform before selecting compiler and flags.
+UNAME_S := $(shell uname -s)
+UNAME_M := $(shell uname -m)
+GFORTRAN ?= 0
+
+# NVIDIA HPC SDK is not supported on macOS.
+ifeq ($(UNAME_S),Darwin)
+    override GFORTRAN = 1
+endif
+
+# GNU Fortran does not support CUDA Fortran.
+ifeq ($(GFORTRAN),1)
+    override CUDA = 0
+endif
+
 ################################# COMPILER
-ifdef GFORTRAN
+ifeq ($(GFORTRAN),1)
 LD  = gfortran
 F90 = gfortran
 F77 = gfortran
@@ -85,34 +114,16 @@ F77 = mpif90
 endif
 
 ##################################################################
-# Determine CASE to compile
-CASE ?= 12
-
-# Enable OpenMP by default; use MP=0 to disable.
-MP ?= 1
-
-
-##################################################################
 # Detect NVIDIA GPU compute capability
-# make -j8                         # Native GPU
-# make -j8 GPU_ARCH=cc80           # A100
-# make -j8 GPU_ARCH=cc120          # RTX 5090
-# make -j8 GPU_ARCH=cc80,cc120     # Both architectures
+# make -j8 CASE=12                 # Native GPU
+# make -j8 CASE=12 GPU_ARCH=cc80           # A100
+# make -j8 CASE=12 GPU_ARCH=cc120          # RTX 5090
+# make -j8 CASE=12 GPU_ARCH=cc80,cc120     # Both architectures
 GPU_ARCH ?= ccnative
 
 ##################################################################
-# 1. AUTOMATIC DETECTION of system and architecture
-UNAME_S := $(shell uname -s)
-UNAME_M := $(shell uname -m)
-
-# If we are on macOS, we MUST use GFortran options, not NVIDIA
-ifeq ($(UNAME_S), Darwin)
-    GFORTRAN = 1
-endif
-
-##################################################################
 # 2. COMPILER FLAG LOGIC
-ifdef GFORTRAN
+ifeq ($(GFORTRAN),1)
     # Base flags supported by all gfortran versions
     # Note: We use -cpp instead of -Mpreprocess for gfortran
     BASE_FLAGS = -c -Ofast -std=gnu -fimplicit-none -frecursive -Wno-tabs -fno-protect-parens -ffast-math -cpp
@@ -138,7 +149,8 @@ ifdef GFORTRAN
 
 else
     # --- nvfortran and CUDA flags
-    ifdef CUDA
+    ifeq ($(CUDA),1)
+
         FFLAGS = -c -O2 -g -lineinfo -Mpreprocess -Mcache_align -Mlfs -mcmodel=medium \
                  -Mlarge_arrays -Mfma -traceback -Ktrap=divz,inv,ovf \
                  -gpu=lineinfo -gpu=$(GPU_ARCH),unroll,ptxinfo -Minfo=accel -cuda
@@ -149,19 +161,19 @@ endif
 
 
 ifdef DP
-ifdef GFORTRAN
+ifeq ($(GFORTRAN),1)
 FFLAGS+= -DDOUBLE_PRECISION -fdefault-real-8
 else
 FFLAGS+= -DDOUBLE_PRECISION -r8
 endif
 endif
 
-ifdef GFORTRAN
+ifeq ($(GFORTRAN),1)
 FFLAGS+= -DGFORTRAN
 endif
 
 ifeq ($(MP),1)
-ifdef GFORTRAN
+ifeq ($(GFORTRAN),1)
 FFLAGS+= -fopenmp -DOPEN_MP
 else
 FFLAGS+= -mp  -DOPEN_MP
@@ -185,12 +197,12 @@ FFLAGS += -DCASE=$(CASE)
 
 ################################# LINKFLAGS
 LINKFLAGS =
-ifdef CUDA
+ifeq ($(CUDA),1)
 LINKFLAGS+= -cuda -mcmodel=medium -Mlarge_arrays -gpu=$(GPU_ARCH)
 endif
 
 ifeq ($(MP),1)
-ifdef GFORTRAN
+ifeq ($(GFORTRAN),1)
 LINKFLAGS+= -fopenmp
 else
 LINKFLAGS+= -mp

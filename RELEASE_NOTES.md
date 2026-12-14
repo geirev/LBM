@@ -8,6 +8,8 @@ The CPU-based inflow turbulence generator has also been optimised using precompu
 
 ### Build and runtime configuration
 
+- CUDA Fortran is now enabled by default (`CUDA=1`), alongside OpenMP (`MP=1`). A GPU build requires only `make -j8 CASE=12`; for GPU MPI use `make -j8 CASE=2 MPI=1 GPU_ARCH=cc80`. Use `CUDA=0` for NVIDIA Fortran CPU builds. `GFORTRAN=1` automatically disables CUDA, even if `CUDA=1` is supplied (e.g., `make -j8 CASE=12 GFORTRAN=1`). `GFORTRAN=0` selects NVIDIA Fortran on Linux; macOS automatically selects GNU Fortran before compiler and flag selection. Add `MP=0` for a build without OpenMP. The default GPU architecture remains `ccnative`. Plain `make` or `make help` displays the available cases and options; specify `CASE` to build. Clean before switching build configurations.
+
 - OpenMP is now enabled by default (`MP=1`) for CPU and CUDA builds. Use `MP=0` for a build without OpenMP and clean before switching settings.
 - The inflow turbulence generator explicitly requests three OpenMP threads, one for each velocity component, and disables dynamic team-size adjustment. External OpenMP environment variables are not required for this region. Thread affinity and placement remain under runtime or scheduler control.
 - For OpenMPI GPU runs, use `mpirun -np 2 --map-by slot:PE=3 --bind-to core --report-bindings boltzmann` (adjust the rank count to `ntiles`). MPI binding is set by the launcher, not by the internal OpenMP configuration. An optional `lbmmpi` shell function is documented in [README.md](README.md).
@@ -278,7 +280,7 @@ foil_25  0.65790  76.67135    0.7140   -3.632710    af_25.dat
   - The Netcdf diagnostics dump needs an update for use with MPI tiles and the Buoyancy (potential temperature) variable.
 
 **MPI parallelization**
-  - To use MPI, compile with MPI=1. (```make -B MPI=1 CUDA=1``` for multiple GPU boards, and ```make -B MPI=1``` for multiple CPUs).
+  - Historical build syntax (before CUDA became enabled by default): To use MPI, compile with MPI=1. (```make -B MPI=1 CUDA=1``` for multiple GPU boards, and ```make -B MPI=1``` for multiple CPUs).
     The MPI parallelization should scale almost linearly on multiple CPUs and GPUs, and is much more efficient than using OPEN-MP.
   - The MPI parallelization splits the model domain into a number of tiles in the ```j```-direction.
   - Edit mod_dimensions where ```ny``` is now the local tile dimension, and ```nyg``` is the global grid dimension in the ```j```-direction.

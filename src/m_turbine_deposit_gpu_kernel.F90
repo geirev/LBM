@@ -6,7 +6,7 @@ attributes(global) &
 subroutine turbine_deposit_gpu_kernel( F_turb, xg, yg, zg, Fvec, np, nx, ny, nz, nyg, j_start, j_end, krad, sigma2)
   implicit none
 #ifdef _CUDA
-  integer, parameter :: tpb = 256
+  ! Dynamic shared memory is sized by the launching wrapper.
 #endif
   integer, value :: np, nx, ny, nz, nyg, j_start, j_end, krad
   real,    value :: sigma2
@@ -24,16 +24,17 @@ subroutine turbine_deposit_gpu_kernel( F_turb, xg, yg, zg, Fvec, np, nx, ny, nz,
   integer :: p, tid, idx, stride
   integer :: i0, j0, k0
   integer :: ii1, ii2, jj1g, jj2g, kk1, kk2
-  integer :: ni, nj, nk, nTot
+  integer :: ni, nj, nk, nweights
   integer :: ii, jj, kk, dj, di, dk
   integer :: jj_local, jj1l, jj2l, nj_local, nTot_local
   real    :: xgp, ygp, zgp
   real    :: fp1, fp2, fp3
-  real    :: dx, dy, dz, r2, w, arg
-  real    :: sum_local, sumW
+  real    :: d, w, inv2sigma2
+  real    :: sx, sy, sz, sumW, invSumW
   real    :: old
 #ifdef _CUDA
-  real, shared :: shsum(tpb)
+  real, shared :: weights(*)
+  real, shared :: normalisation
 
   p   = blockIdx%x
   tid = threadIdx%x
@@ -61,42 +62,40 @@ subroutine turbine_deposit_gpu_kernel( F_turb, xg, yg, zg, Fvec, np, nx, ny, nz,
   ni = ii2 - ii1 + 1
   nj = jj2g - jj1g + 1
   nk = kk2 - kk1 + 1
-  nTot = ni*nj*nk
-  if (nTot <= 0) return
-
-  ! Pass 1: sumW
-  sum_local = 0.0
+  ! Store the three global 1-D stencils consecutively in shared memory.
+  nweights = ni + nj + nk
+  inv2sigma2 = 1.0/(2.0*sigma2)
   stride = blockDim%x
-  idx = tid - 1
-  do while (idx < nTot)
-     di = mod(idx, ni)
-     dj = mod(idx/ni, nj)
-     dk = idx/(ni*nj)
-     ii = ii1 + di
-     jj = jj1g + dj
-     kk = kk1 + dk
-
-     dx = real(ii) - xgp
-     dy = real(jj) - ygp
-     dz = real(kk) - zgp
-     r2 = dx*dx + dy*dy + dz*dz
-
-     sum_local = sum_local + exp( -r2 / (2.0*sigma2) )
-     idx = idx + stride
+  do idx = tid, nweights, stride
+     if (idx <= ni) then
+        d = real(ii1 + idx - 1) - xgp
+     else if (idx <= ni + nj) then
+        d = real(jj1g + idx - ni - 1) - ygp
+     else
+        d = real(kk1 + idx - ni - nj - 1) - zgp
+     end if
+     weights(idx) = exp(-d*d*inv2sigma2)
   end do
-
-  shsum(tid) = sum_local
   call syncthreads()
 
-  idx = stride/2
-  do while (idx > 0)
-     if (tid <= idx) shsum(tid) = shsum(tid) + shsum(tid+idx)
-     call syncthreads()
-     idx = idx/2
-  end do
-
-  sumW = shsum(1)
+  ! Short 1-D sums: no block-wide tree reduction is needed.
+  if (tid == 1) then
+     sx = 0.0; sy = 0.0; sz = 0.0
+     do idx = 1, ni
+        sx = sx + weights(idx)
+     end do
+     do idx = ni+1, ni+nj
+        sy = sy + weights(idx)
+     end do
+     do idx = ni+nj+1, nweights
+        sz = sz + weights(idx)
+     end do
+     normalisation = sx*sy*sz
+  end if
+  call syncthreads()
+  sumW = normalisation
   if (sumW < 1.0e-6) return
+  invSumW = 1.0/sumW
 
   ! Pass 2: deposit only the local part of the globally normalised stencil.
   nj_local = jj2l - jj1l + 1
@@ -111,17 +110,10 @@ subroutine turbine_deposit_gpu_kernel( F_turb, xg, yg, zg, Fvec, np, nx, ny, nz,
      kk = kk1 + dk
      jj_local = jj - j_start + 1
 
-     dx = real(ii) - xgp
-     dy = real(jj) - ygp
-     dz = real(kk) - zgp
-     r2 = dx*dx + dy*dy + dz*dz
-
-     arg = r2 / (2.0*sigma2)
-     if (arg > 80.0) then
-        w = 0.0
-     else
-        w = exp(-arg) / sumW
-     end if
+     w = weights(di+1)*weights(ni+jj-jj1g+1)*weights(ni+nj+dk+1)
+     ! Preserve the original negligible-tail cutoff (arg > 80).
+     if (w < 1.8048514e-35) w = 0.0
+     w = w*invSumW
 
      old = atomicAdd(F_turb(1,ii,jj_local,kk), w * fp1)
      old = atomicAdd(F_turb(2,ii,jj_local,kk), w * fp2)

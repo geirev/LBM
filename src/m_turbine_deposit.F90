@@ -21,7 +21,8 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
    integer :: ii, jj, kk
    integer :: ii1, ii2, jj1g, jj2g, kk1, kk2
    integer :: jj_local, jj1l, jj2l
-   real    :: dx, dy, dz, weight, sumW
+   real    :: dx, dy, dz, weight, sumW, invSumW, inv2sigma2
+   real    :: wx(11), wy(11), wz(11), sx, sy, sz
    real    :: sigma
    real    :: xg, yg, zg
    real    :: Fp(3)
@@ -29,6 +30,8 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
 
    sigma   = epsilon / sqrt(2.0)
    krad    = min(5,int(ceiling(3.0*sigma)))
+
+   inv2sigma2 = 1.0/(2.0*sigma*sigma)
 
    do p = 1, np
       xg = points_global(p)%xg
@@ -59,22 +62,27 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
 #endif
       if (ii2 < ii1 .or. jj2l < jj1l .or. kk2 < kk1) cycle
 
-      sumW = 0.0
-      do kk = kk1, kk2
-         dz = real(kk) - zg
-         do jj = jj1g, jj2g
-            dy = real(jj) - yg
-            do ii = ii1, ii2
-               dx = real(ii) - xg
-               sumW = sumW + exp(-(dx*dx + dy*dy + dz*dz)/(2.0*sigma*sigma))
-            end do
-         end do
+      sx = 0.0; sy = 0.0; sz = 0.0
+      do ii = ii1, ii2
+         dx = real(ii) - xg
+         wx(ii-ii1+1) = exp(-dx*dx*inv2sigma2)
+         sx = sx + wx(ii-ii1+1)
       end do
-
-      if (sumW < 1.0e-6) cycle
-
+      do jj = jj1g, jj2g
+         dy = real(jj) - yg
+         wy(jj-jj1g+1) = exp(-dy*dy*inv2sigma2)
+         sy = sy + wy(jj-jj1g+1)
+      end do
       do kk = kk1, kk2
          dz = real(kk) - zg
+         wz(kk-kk1+1) = exp(-dz*dz*inv2sigma2)
+         sz = sz + wz(kk-kk1+1)
+      end do
+      sumW = sx*sy*sz
+      if (sumW < 1.0e-6) cycle
+      invSumW = 1.0/sumW
+
+      do kk = kk1, kk2
          do jj = jj1l, jj2l
 #ifdef MPI
             jj_local = jj - j_start + 1
@@ -82,12 +90,8 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
             jj_local = jj
 #endif
 
-            dy = real(jj) - yg
-
             do ii = ii1, ii2
-               dx = real(ii) - xg
-
-               weight = exp(-(dx*dx + dy*dy + dz*dz)/(2.0*sigma*sigma)) / sumW
+               weight = wx(ii-ii1+1)*wy(jj-jj1g+1)*wz(kk-kk1+1)*invSumW
 
                F_turb(1,ii,jj_local,kk) = F_turb(1,ii,jj_local,kk) + weight*Fp(1)
                F_turb(2,ii,jj_local,kk) = F_turb(2,ii,jj_local,kk) + weight*Fp(2)

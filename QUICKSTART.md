@@ -14,7 +14,7 @@ cd LBM
 export LBM_ROOT="$PWD"
 cd src
 make help
-make -j8 CASE=12 CUDA=1
+make -j8 CASE=12
 ```
 
 Plain `make` also shows the case table. Supply `CASE` explicitly to build. The executable is installed as `$HOME/bin/boltzmann` by default.
@@ -22,8 +22,9 @@ Plain `make` also shows the case table. Supply `CASE` explicitly to build. The e
 | Option | What it controls |
 | --- | --- |
 | `CASE=N` | Compile-time grid and tile layout in [src/mod_dimensions.F90](src/mod_dimensions.F90). |
-| `CUDA=1`, `GPU_ARCH=...` | NVIDIA GPU build. The default `ccnative` detects the local GPU. Use `cc80` for A100 or `cc120` for RTX 5090, especially when building on a different machine. |
-| `GFORTRAN=1` | GNU Fortran CPU build. Example: `make -j8 CASE=12 GFORTRAN=1`. |
+| `CUDA=1`, `CUDA=0` | CUDA Fortran is enabled by default. Use `CUDA=0` for CPU builds. |
+| `GPU_ARCH=...` | The default `ccnative` detects the local GPU. Use `cc80` for A100, `cc120` for RTX 5090, or `cc80,cc120` for both architectures. |
+| `GFORTRAN=1` | GNU Fortran CPU build; automatically disables CUDA (even if `CUDA=1` is supplied). Example: `make -j8 CASE=12 GFORTRAN=1`. |
 | `MP=1`, `MP=0` | OpenMP is enabled by default for CPU and CUDA builds. Use `MP=0` to disable it. |
 | `MPI=1` | Build with the `mpif90` wrapper. Use for cases with multiple tiles. |
 | `DP=1`, `D3Q19=1` | Double precision or D3Q19. The default is single precision with D3Q27. |
@@ -31,8 +32,9 @@ Plain `make` also shows the case table. Supply `CASE` explicitly to build. The e
 | `BINDIR=/absolute/path` | Install the executable in a different directory. Useful for keeping builds for different cases. |
 | `-j8` | Run up to eight build jobs. This controls compilation only, not runtime threads or MPI ranks. |
 
-Run `make clean` in `src/` before changing the case or compiler flags. Omit switches you want disabled. The Makefile tests whether options such as
-`CUDA` and `MPI` are defined, so `CUDA=0` still enables CUDA. OpenMP is an exception: explicitly use `MP=0` to disable it.
+Run `make clean` in `src/` before changing the case or compiler flags. CUDA and OpenMP are enabled by default; explicitly use `CUDA=0` and `MP=0` to disable them. Other switches (`MPI`, `DP`, `D3Q19`, `NETCDF`) are tested for nonempty definitions: omit them to disable them rather than assigning `0`.
+
+For a CPU build with NVIDIA Fortran, use `make -j8 CASE=12 CUDA=0`. For a single-core GNU Fortran build, use `make -j8 CASE=12 GFORTRAN=1 MP=0`. For CPU MPI builds, specify `CUDA=0 MPI=1` with NVIDIA Fortran or `GFORTRAN=1 MPI=1` with GNU Fortran, and use the appropriate compiler wrapper. On macOS, GNU Fortran is selected automatically; on Linux, `GFORTRAN=0` selects NVIDIA Fortran.
 
 For a new grid, start from the closest preset or add a branch to `src/mod_dimensions.F90` and update its unknown-case error message. Set `nx`, `nz`,
 the per-tile width `ny` and `ntiles`. The global width is `nyg = ntiles*ny`. Use `ntiles=1` for a non-MPI build. Choose the physical grid spacing
@@ -170,7 +172,7 @@ set the count to `1` and keep only the first turbine row.
 
 ## 4. Run with MPI (one or multiple GPUs)
 
-Build with `CUDA=1 MPI=1`, select an architecture supported by the allocated GPUs, and launch exactly `ntiles` MPI ranks. The domain is split along y.
+Build with `MPI=1` (CUDA is enabled by default), select an architecture supported by the allocated GPUs, and launch exactly `ntiles` MPI ranks. The domain is split along y.
 Every rank owns `nx × ny × nz` interior cells. Use a shared run directory and keep turbine links and input files accessible from every node.
 
 For example, the 5 m Dudgeon preset uses eight ranks. Supply the farm layout and the physical inputs separately, including `dx=5 m`. For a smaller
@@ -179,7 +181,7 @@ two-rank turbine setup start from `CASE=10`.
 ```sh
 cd "$LBM_ROOT/src"
 make clean
-make -j8 CASE=2 CUDA=1 MPI=1 GPU_ARCH=cc80
+make -j8 CASE=2 MPI=1 GPU_ARCH=cc80
 ```
 
 For OpenMPI GPU runs, explicitly allocate three CPU cores per rank so that the three OpenMP turbulence threads are not restricted to a single core. For a two-tile case:

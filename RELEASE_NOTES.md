@@ -10,13 +10,14 @@ The CPU-based inflow turbulence generator has also been optimised using precompu
 
 - OpenMP is now enabled by default (`MP=1`) for CPU and CUDA builds. Use `MP=0` for a build without OpenMP and clean before switching settings.
 - The inflow turbulence generator explicitly requests three OpenMP threads, one for each velocity component, and disables dynamic team-size adjustment. External OpenMP environment variables are not required for this region. Thread affinity and placement remain under runtime or scheduler control.
+- For OpenMPI GPU runs, use `mpirun -np 2 --map-by slot:PE=3 --bind-to core --report-bindings boltzmann` (adjust the rank count to `ntiles`). MPI binding is set by the launcher, not by the internal OpenMP configuration. An optional `lbmmpi` shell function is documented in [README.md](README.md).
 - For GPU jobs submitted through Slurm, reserve three CPU slots per task by adding the following directive to the job script:
 
   ```bash
   #SBATCH --cpus-per-task=3
   ```
 
-  For MPI runs, retain one rank per configured tile and ensure CPU binding allows the requested team to execute. See [README.md](README.md) for compilation and runtime instructions.
+  For MPI runs, retain one rank per configured tile and use `srun --cpu-bind=cores boltzmann` where supported by the site and ensure CPU binding allows the requested team to execute. See [README.md](README.md) for compilation and runtime instructions.
 - The `reproducible_turbulence` input flag defaults to `F` and is automatically enabled for regression tests (`ltesting=T`). It uses reproducible random-phase generation while retaining parallel component calculations.
 - A one-thread-per-cell fused streaming alternative was tested but was slower than the retained warp-based kernel (10.05 versus 6.21 s in the short regression test). The population-first array layout is retained.
 
@@ -75,6 +76,24 @@ Overall, the combined LBM kernels are **2.07 times faster**, turbulence generati
 
 These are single-run measurements; small timing differences may reflect GPU execution variability. The final comparison includes both algorithmic changes and enabling OpenMP, so it does not isolate their individual contributions. Diagnostic output and MPI communication were inactive, so their performance and correctness are not established by these benchmarks.
 
+
+### MPI CPU binding and shared-GPU regression tests
+
+A short CASE 7 test compared one tile with two MPI tiles on the same RTX 5090 Laptop GPU. The two-tile build retained the global grid dimensions. The following timings are in seconds and are separate from the long single-tile benchmarks above.
+
+| Component | One tile | Two tiles, default binding | Two tiles, no binding | Two tiles, three cores/rank |
+|---|---:|---:|---:|---:|
+| Postcollision | 7.228 | 3.586 | 3.595 | 3.553 |
+| Drift and macrovars | 6.544 | 5.506 | 5.699 | 5.675 |
+| Turbulence generation (19) | 0.866 | 2.160 | 1.402 | 1.437 |
+| FFT (33, overlapping subtimer) | 0.941 | 2.555 | 1.079 | 1.094 |
+| Turbine deposition | 0.067 | 3.809 | 2.571 | 3.813 |
+| MPI halo communication | — | 1.815 | 1.712 | 1.776 |
+| Total accumulated time | 17.518 | 21.391 | 20.832 | 21.028 |
+
+Allocating three cores per rank reduced the accumulated FFT subtimer by 57.2% relative to default MPI binding, consistent with CPU contention under the default binding. Removing binding gave similar turbulence timings. Explicit allocation is recommended for predictable CPU resources; the small difference in total time between the two alternatives does not establish a performance advantage.
+
+The two-tile run remains slower overall on the shared GPU. Turbine deposition and distribution warrant further MPI profiling. The apparent reduction in collision timing must be interpreted cautiously: per-rank timers and GPU synchronisation can redistribute waiting time. Independent elapsed times, rank-wise timings and repeated runs are needed to establish actual throughput. These tests do not establish strong scaling across separate GPUs or validate cluster performance. Comparisons assume identical physical inputs and timestep counts.
 
 ## Nov 2026 — Vertical inflow shear, bottom wall model, and actuator-line smearing correction
 

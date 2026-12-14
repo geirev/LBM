@@ -201,6 +201,25 @@ Running in single precision is about 3 faster than using double precision.
 
 Running on the D3Q19 lattice reduces the CPU time with around 40 % but seems to introduce some noise for high Reynolds number flow.
 
+A test running 200 time steps on single CPU, with OPEN-MP, and GPU for a domain of 121x121x928 gave the following wall times. The commands in this historical benchmark predate the `CASE` option:
+
+```bash
+single-core     (gfortran)  :  753.83 s   (make -B GFORTRAN=1)
+single-core     (nvfortran) : 1096.98 s   (make -B)
+open-mp 18 cores (nvfortran):  176.39 s   (make -B MP=1)
+open-mp 24 cores (gfortran) :  140.07 s   (make -B GFORTRAN=1 MP=1)
+GPU             (nvfortran) :    7.00 s   (make -B CUDA=1)
+```
+The simulations were run on a "Lenovo Legion 7 Pro" laptop with a "Core Ultra 9 275 HX" (having 24 independent cores)
+and the gpu card is "Nvidia RTX 5090."
+
+
+<p align="center">
+<img src="plots/gpu.png" width="500">
+</p>
+
+This plot clearly shows that GPU is the optimal choice for heavy simulations, while CPU scaling beyond 10-16 cores is inefficient.
+Also, for single core and OPEN-MP gfortran is faster than nvfortran with the compiler flags currently used.
 
 ## 4. Run the code
 
@@ -226,9 +245,23 @@ Set `reproducible_turbulence` to `T` in `infile.in` to enable reproducible rando
 
 For MPI runs, use one rank per configured tile. For example, the 5 m Dudgeon case (`CASE=2`) uses eight ranks.
 
+For OpenMPI GPU runs, explicitly allocate three CPU cores per rank so that the three OpenMP turbulence threads are not restricted to a single core. For a two-tile case:
+
 ```bash
-mpirun -np 8 boltzmann
+mpirun -np 2 --map-by slot:PE=3 --bind-to core --report-bindings boltzmann
 ```
+
+Use the configured number of tiles for `-np`. The `--report-bindings` option can be omitted after verifying the allocation. MPI mapping and binding are established by the launcher before the executable starts; the internal OpenMP settings cannot override the MPI CPU allocation portably.
+
+For convenience, add this optional function to `~/.bashrc` (and reload it with `source ~/.bashrc`):
+
+```bash
+lbmmpi() {
+    mpirun -np "$1" --map-by slot:PE=3 --bind-to core boltzmann
+}
+```
+
+Then use `lbmmpi 2` or `lbmmpi 8`, as appropriate. This avoids changing OpenMPI defaults for unrelated applications. Ensure sufficient allocated CPU cores and GPU memory. These settings are intended for GPU runs with OpenMP enabled; CPU-only runs may need a different allocation.
 
 For Slurm GPU jobs with OpenMP enabled, include the following directive in the job script before executable commands:
 
@@ -236,7 +269,7 @@ For Slurm GPU jobs with OpenMP enabled, include the following directive in the j
 #SBATCH --cpus-per-task=3
 ```
 
-This reserves three CPU slots per MPI task (or for the single task in a non-MPI job). Ensure the site's CPU binding permits all three threads to run. Keep the existing node, GPU, memory and task allocations appropriate for the case. For an MPI build, launch with the site's supported MPI launcher, for example `srun boltzmann` on a suitably configured cluster. No `OMP_NUM_THREADS`, `OMP_DYNAMIC`, `OMP_PROC_BIND` or `OMP_PLACES` exports are required for turbulence generation. For CPU-only simulations, allocate and configure additional threads as appropriate for the other OpenMP regions.
+This reserves three CPU slots per MPI task (or for the single task in a non-MPI job). Ensure the site's CPU binding permits all three threads to run. Keep the existing node, GPU, memory and task allocations appropriate for the case. For an MPI build, launch with the site's supported MPI launcher, for example `srun --cpu-bind=cores boltzmann` on a suitably configured cluster. No `OMP_NUM_THREADS`, `OMP_DYNAMIC`, `OMP_PROC_BIND` or `OMP_PLACES` exports are required for turbulence generation. For CPU-only simulations, allocate and configure additional threads as appropriate for the other OpenMP regions.
 
 In the case table, `ny` is the number of grid cells per tile and `nyg = ntiles * ny` is the global number in the `j` direction.
 

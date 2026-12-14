@@ -168,7 +168,7 @@ set the count to `1` and keep only the first turbine row.
 | `powerloss`, `Smearing Prandtl` | Power multiplier for drivetrain and generator efficiency, followed on the next line by two independent logical switches. The first enables near-wake smearing correction for the actuator line, and the second enables Prandtl tip loss. |
 | Turbine rows | Give each turbine a unique ID and name. Hub positions are global coordinates in metres. Yaw and tilt are in degrees. Leave room for the full rotor, force kernel and upstream sampling plane. |
 
-## 4. Run on multiple GPUs
+## 4. Run with MPI (one or multiple GPUs)
 
 Build with `CUDA=1 MPI=1`, select an architecture supported by the allocated GPUs, and launch exactly `ntiles` MPI ranks. The domain is split along y.
 Every rank owns `nx × ny × nz` interior cells. Use a shared run directory and keep turbine links and input files accessible from every node.
@@ -182,10 +182,28 @@ make clean
 make -j8 CASE=2 CUDA=1 MPI=1 GPU_ARCH=cc80
 ```
 
-From the prepared run directory inside a GPU allocation, launch with `mpirun -np 8 boltzmann` or use your site's Slurm launcher. For example, a Slurm allocation with four GPUs per node can use one rank per GPU.
+For OpenMPI GPU runs, explicitly allocate three CPU cores per rank so that the three OpenMP turbulence threads are not restricted to a single core. For a two-tile case:
+
+```bash
+mpirun -np 2 --map-by slot:PE=3 --bind-to core --report-bindings boltzmann
+```
+
+Use the configured number of tiles for `-np`. The `--report-bindings` option can be omitted after verifying the allocation. MPI mapping and binding are established by the launcher before the executable starts; the internal OpenMP settings cannot override the MPI CPU allocation portably.
+
+For convenience, add this optional function to `~/.bashrc` (and reload it with `source ~/.bashrc`):
+
+```bash
+lbmmpi() {
+    mpirun -np "$1" --map-by slot:PE=3 --bind-to core boltzmann
+}
+```
+
+Then use `lbmmpi 2` or `lbmmpi 8`, as appropriate. This avoids changing OpenMPI defaults for unrelated applications. Ensure sufficient allocated CPU cores and GPU memory. These settings are intended for GPU runs with OpenMP enabled; CPU-only runs may need a different allocation.
+
+For the eight-tile Dudgeon example, use `lbmmpi 8` or the equivalent OpenMPI command. On a Slurm cluster, use the site's supported launcher. For example, an allocation with four GPUs per node can use one rank per GPU.
 
 ```sh
-srun --nodes=2 --ntasks=8 --ntasks-per-node=4 --cpus-per-task=3 --gpus-per-task=1 --label boltzmann
+srun --nodes=2 --ntasks=8 --ntasks-per-node=4 --cpus-per-task=3 --gpus-per-task=1 --cpu-bind=cores --label boltzmann
 ```
 
 For Slurm batch jobs with inflow turbulence, request three CPU cores per MPI rank (also for single-GPU jobs):
@@ -196,7 +214,7 @@ For Slurm batch jobs with inflow turbulence, request three CPU cores per MPI ran
 
 Request the same CPU allocation in an interactive job. The three-thread turbulence team is configured internally; no OpenMP environment exports
 are needed. For CPU-only simulations, configure `OMP_NUM_THREADS` separately to match the allocated resources for other parallel regions.
-GPU counts, rank counts and launcher options must match the local cluster configuration.
+GPU counts, rank counts and launcher options must match the local cluster configuration. Verify CPU binding and the reported OpenMP team size at startup.
 
 The executable maps node-local ranks to visible CUDA devices. Verify the rank, host and GPU assignments printed at startup. With per-task GPU
 visibility, ranks on different physical GPUs can each print device `0`. If the machine has fewer GPUs than tiles, multiple ranks can share a GPU when

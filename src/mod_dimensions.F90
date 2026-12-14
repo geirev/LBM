@@ -35,7 +35,7 @@ module mod_dimensions
    integer, parameter :: ntracer=0
 #elif CASE == 7
    ! Dudgeon, dx=15 m: 1051 x 636 x 28
-   integer, parameter :: nx=1051, ny=636, ntiles=1, nz=28
+   integer, parameter :: nx=1051, ny=318, ntiles=2, nz=28
    integer, parameter :: ntracer=0
 #elif CASE == 8
    ! Windfarm big, D=32

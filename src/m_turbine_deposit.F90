@@ -20,7 +20,7 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
    integer :: p, i0, j0, k0
    integer :: ii, jj, kk
    integer :: ii1, ii2, jj1g, jj2g, kk1, kk2
-   integer :: jj_local
+   integer :: jj_local, jj1l, jj2l
    real    :: dx, dy, dz, weight, sumW
    real    :: sigma
    real    :: xg, yg, zg
@@ -49,6 +49,16 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
       kk1  = max(1,   k0 - krad)
       kk2  = min(nz,  k0 + krad)
 
+      ! Restrict deposition to the local interior, but normalise globally.
+#ifdef MPI
+      jj1l = max(jj1g, j_start)
+      jj2l = min(jj2g, j_end, j_start + ny - 1)
+#else
+      jj1l = jj1g
+      jj2l = min(jj2g, ny)
+#endif
+      if (ii2 < ii1 .or. jj2l < jj1l .or. kk2 < kk1) cycle
+
       sumW = 0.0
       do kk = kk1, kk2
          dz = real(kk) - zg
@@ -65,14 +75,12 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
 
       do kk = kk1, kk2
          dz = real(kk) - zg
-         do jj = jj1g, jj2g
+         do jj = jj1l, jj2l
 #ifdef MPI
-            if (jj < j_start .or. jj > j_end) cycle
             jj_local = jj - j_start + 1
 #else
             jj_local = jj
 #endif
-            if (jj_local < 1 .or. jj_local > ny) cycle
 
             dy = real(jj) - yg
 

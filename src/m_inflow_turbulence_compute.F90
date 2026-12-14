@@ -2,6 +2,9 @@ module m_inflow_turbulence_compute
 contains
 subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
    use m_pseudo2D
+#ifdef _OPENMP
+   use omp_lib
+#endif
    use m_tecfld
    use m_readinfile, only : p2l,uini
    implicit none
@@ -15,7 +18,7 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
    real, parameter :: streamwise_cells=5.3
    real :: dx, dy, dir=0.0
    integer :: i,j,k
-   real :: aveu,avev,avew,aver,varu,varv,varw,varr
+   real :: aveu,avev,avew,varu,varv,varw
    integer n1,n2
    integer n0,nn
 
@@ -59,15 +62,29 @@ subroutine inflow_turbulence_compute(uu,vv,ww,ny_here,nz,nrturb,lfirst)
       ww(:,:,0)=ww(:,:,nrturb)
    endif
 
-   n1=ny_here
-   n2=nz
-   call pseudo2d(uu(:,:,n0:nrturb),ny_here,nz,nrturb+nn,cor1,cor2,dx,dy,n1,n2,dir,verbose=lfirst)
+   call pseudo2D_prepare(ny_here,nz,1)
+   call pseudo2D_prepare(ny_here,nz,2)
+   call pseudo2D_prepare(ny_here,nz,3)
 
+!$omp parallel sections num_threads(3) default(shared) private(n1,n2)
+!$omp section
+#ifdef _OPENMP
+   if (lfirst) print *, "pseudo2D OpenMP team size:", omp_get_num_threads()
+#else
+   if (lfirst) print *, "pseudo2D: OpenMP disabled"
+#endif
    n1=ny_here; n2=nz
-   call pseudo2d(vv(:,:,n0:nrturb),ny_here,nz,nrturb+nn,cor1,cor2,dx,dy,n1,n2,dir,.false.)
-
+   call pseudo2D(uu(:,:,n0:nrturb),ny_here,nz,nrturb+nn, &
+                 cor1,cor2,dx,dy,n1,n2,dir,verbose=lfirst,workspace=1)
+!$omp section
    n1=ny_here; n2=nz
-   call pseudo2d(ww(:,:,n0:nrturb),ny_here,nz,nrturb+nn,cor1,cor2,dx,dy,n1,n2,dir,.false.)
+   call pseudo2D(vv(:,:,n0:nrturb),ny_here,nz,nrturb+nn, &
+                 cor1,cor2,dx,dy,n1,n2,dir,verbose=.false.,workspace=2)
+!$omp section
+   n1=ny_here; n2=nz
+   call pseudo2D(ww(:,:,n0:nrturb),ny_here,nz,nrturb+nn, &
+                 cor1,cor2,dx,dy,n1,n2,dir,verbose=.false.,workspace=3)
+!$omp end parallel sections
 
    do i=1,nrturb
       uu(:,:,i)=timecor*uu(:,:,i-1)+innovation_weight*uu(:,:,i)

@@ -40,7 +40,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
    integer, parameter :: mpi_rtype = MPI_REAL
 #endif
    integer, allocatable :: counts(:),displs(:)
-   real, allocatable :: ubuf(:),vbuf(:),wbuf(:),rbuf(:)
+   real, allocatable :: ubuf(:),vbuf(:),wbuf(:)
 #ifdef _CUDA
    real, allocatable :: last_host(:,:), block_host(:,:,:)
 #endif
@@ -125,9 +125,9 @@ subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
       total=displs(mpi_nprocs-1)+counts(mpi_nprocs-1)
 
       if (mpi_rank == 0) then
-         allocate(ubuf(total),vbuf(total),wbuf(total),rbuf(total))
+         allocate(ubuf(total),vbuf(total),wbuf(total))
       else
-         allocate(ubuf(1),vbuf(1),wbuf(1),rbuf(1))
+         allocate(ubuf(1),vbuf(1),wbuf(1))
       endif
 
 #ifdef _CUDA
@@ -175,7 +175,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
          enddo
       endif
 
-      deallocate(ubuf,vbuf,wbuf,rbuf)
+      deallocate(ubuf,vbuf,wbuf)
 
       ! Restore counts to number of perimeter points for use below.
       do r=0,mpi_nprocs-1
@@ -204,7 +204,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
    total=displs(mpi_nprocs-1)+counts(mpi_nprocs-1)
 
    if (mpi_rank == 0) then
-      allocate(ubuf(total),vbuf(total),wbuf(total),rbuf(total))
+      allocate(ubuf(total),vbuf(total),wbuf(total))
 
       do r=0,mpi_nprocs-1
          joff=r*ny
@@ -224,7 +224,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
          enddo
       enddo
    else
-      allocate(ubuf(1),vbuf(1),wbuf(1),rbuf(1))
+      allocate(ubuf(1),vbuf(1),wbuf(1))
    endif
 
 #ifdef _CUDA
@@ -252,7 +252,7 @@ subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
                      ww,counts(mpi_rank),mpi_rtype,0,MPI_COMM_WORLD,ierr)
 #endif
 
-   deallocate(ubuf,vbuf,wbuf,rbuf,counts,displs)
+   deallocate(ubuf,vbuf,wbuf,counts,displs)
 
    if (mpi_rank == 0) then
       deallocate(uu_g,vv_g,ww_g)

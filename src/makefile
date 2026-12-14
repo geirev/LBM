@@ -156,7 +156,7 @@ ifdef GFORTRAN
 FFLAGS+= -DGFORTRAN
 endif
 
-ifdef MP
+ifeq ($(MP),1)
 ifdef GFORTRAN
 FFLAGS+= -fopenmp -DOPEN_MP
 else

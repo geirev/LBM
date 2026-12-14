@@ -4,27 +4,64 @@ module m_pseudo2D
    private
    public :: pseudo2D, pseudo2D_finalize
 
-   integer(kind=8), save :: plan=0
-   integer, save :: cached_n1=0, cached_n2=0
-   real, allocatable, save :: ampl(:,:), phi(:,:), y(:,:)
-   complex, allocatable, save :: x(:,:)
+   type :: fft_workspace
+      integer(kind=8) :: plan=0
+      integer :: cached_n1=0, cached_n2=0
+      real, allocatable :: ampl(:,:), phi(:,:), y(:,:)
+      complex, allocatable :: x(:,:)
+   end type
+   type(fft_workspace), save :: work(0:3)
+   public :: pseudo2D_prepare
 contains
 
-subroutine pseudo2D_finalize()
-   if (plan /= 0) then
+! Call preparation and finalization only outside parallel regions.
+subroutine release_workspace(w)
+   type(fft_workspace), intent(inout) :: w
+   if (w%plan /= 0) then
 #ifdef DOUBLE_PRECISION
-      call dfftw_destroy_plan(plan)
+      call dfftw_destroy_plan(w%plan)
 #else
-      call sfftw_destroy_plan(plan)
+      call sfftw_destroy_plan(w%plan)
 #endif
-      plan=0
+      w%plan=0
    endif
-   if (allocated(x)) deallocate(x,y,phi,ampl)
-   cached_n1=0
-   cached_n2=0
-end subroutine pseudo2D_finalize
+   if (allocated(w%x)) deallocate(w%x,w%y,w%phi,w%ampl)
+   w%cached_n1=0
+   w%cached_n2=0
+end subroutine
 
-subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
+subroutine pseudo2D_finalize()
+   integer :: slot
+   do slot=0,3
+      call release_workspace(work(slot))
+   enddo
+end subroutine
+
+subroutine pseudo2D_prepare(nx,ny,slot)
+   integer, intent(in) :: nx,ny,slot
+   integer :: n1,n2
+   if (slot < 0 .or. slot > 3) error stop 'pseudo2D: invalid workspace slot'
+   if (min(nx,ny)<1) error stop 'pseudo2D: invalid FFT dimensions'
+   n1=nx+mod(nx,2)
+   n2=ny+mod(ny,2)
+   associate(w=>work(slot))
+   if (w%plan == 0 .or. n1 /= w%cached_n1 .or. n2 /= w%cached_n2) then
+      call release_workspace(w)
+      allocate(w%x(0:n1/2,0:n2-1),w%y(0:n1-1,0:n2-1))
+      allocate(w%phi(0:n1/2,-n2/2:n2/2),w%ampl(0:n1/2,0:n2-1))
+#ifdef DOUBLE_PRECISION
+      call dfftw_plan_dft_c2r_2d(w%plan,n1,n2,w%x,w%y,FFTW_ESTIMATE)
+#else
+      call sfftw_plan_dft_c2r_2d(w%plan,n1,n2,w%x,w%y,FFTW_MEASURE)
+#endif
+      if (w%plan == 0) error stop 'pseudo2D: FFTW plan failed'
+      w%cached_n1=n1
+      w%cached_n2=n2
+   endif
+   end associate
+end subroutine
+
+recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean,workspace)
 ! This routine calculates the pseudo random filds using
 ! the procedure outlined in Evensen (1994,2009).
 ! But with analytic solution for r1 and r2 (Evensen, 2020).
@@ -52,6 +89,9 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
    integer, intent(inout) :: n1,n2           ! horizontal dimensions in fft grid (even numbers)
    logical, intent(in), optional :: lmean ! random mean
 
+   integer, optional, intent(in) :: workspace
+   integer :: slot, itimer
+   real(kind(1.0D+00)) :: local_times(31:34)
    real r1,r2,c
 
 
@@ -135,20 +175,18 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
    a12=(a22tmp-a11tmp)*cos(theta*torad)*sin(theta*torad)
 
 
-   ! FFTW plan is bound to persistent work arrays. Rebuild only on size change.
-   if (plan == 0 .or. n1 /= cached_n1 .or. n2 /= cached_n2) then
-      call pseudo2D_finalize()
-      allocate(x(0:n1/2,0:n2-1), y(0:n1-1,0:n2-1))
-      allocate(phi(0:n1/2,-n2/2:n2/2), ampl(0:n1/2,0:n2-1))
-#ifdef DOUBLE_PRECISION
-      call dfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_ESTIMATE)
-#else
-      call sfftw_plan_dft_c2r_2d(plan,n1,n2,x,y,FFTW_MEASURE)
-#endif
-      if (plan == 0) error stop 'pseudo2D: FFTW could not create an inverse transform plan'
-      cached_n1=n1
-      cached_n2=n2
+   slot=0
+   if (present(workspace)) slot=workspace
+   if (slot < 0 .or. slot > 3) error stop 'pseudo2D: invalid workspace slot'
+   if (slot == 0) then
+      call pseudo2D_prepare(n1,n2,slot)
+   else
+      if (work(slot)%plan == 0 .or. work(slot)%cached_n1 /= n1 .or. &
+          work(slot)%cached_n2 /= n2) error stop 'pseudo2D: prepare workspace before parallel region'
    endif
+   local_times=0.0d0
+   associate(plan=>work(slot)%plan,x=>work(slot)%x,y=>work(slot)%y, &
+             phi=>work(slot)%phi,ampl=>work(slot)%ampl)
 
    ! Precompute the spectrum in FFT ordering, including the negative Nyquist row.
    dkroot=sqrt(deltak)
@@ -164,9 +202,11 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
 
    do j=1,lde
       if (ltiming) tlocal=wtime()
+!$omp critical(pseudo2d_rng)
       call random_number(phi)
+!$omp end critical(pseudo2d_rng)
       if (ltiming) then
-         walltime(31)=walltime(31)+wtime()-tlocal
+         local_times(31)=local_times(31)+wtime()-tlocal
          tlocal=wtime()
       endif
 
@@ -183,7 +223,7 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
       if (.not.lm) x(0,0)=cmplx(0.0,0.0,kind=kind(x))
       x(0,0)=cmplx(real(x(0,0)),0.0,kind=kind(x))
       if (ltiming) then
-         walltime(32)=walltime(32)+wtime()-tlocal
+         local_times(32)=local_times(32)+wtime()-tlocal
          tlocal=wtime()
       endif
 
@@ -193,7 +233,7 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
       call sfftw_execute_dft_c2r(plan,x,y)
 #endif
       if (ltiming) then
-         walltime(33)=walltime(33)+wtime()-tlocal
+         local_times(33)=local_times(33)+wtime()-tlocal
          tlocal=wtime()
       endif
       do m=1,ny
@@ -201,9 +241,16 @@ subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lmean)
          Amat(i,m,j)=y(i-1,m-1)
       enddo
       enddo
-      if (ltiming) walltime(34)=walltime(34)+wtime()-tlocal
+      if (ltiming) local_times(34)=local_times(34)+wtime()-tlocal
 
    enddo
 
+   end associate
+   if (ltiming) then
+      do itimer=31,34
+!$omp atomic update
+         walltime(itimer)=walltime(itimer)+local_times(itimer)
+      enddo
+   endif
 end subroutine pseudo2D
 end module m_pseudo2D

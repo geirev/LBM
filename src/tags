@@ -78,6 +78,7 @@ fequil3_kernel	m_fequil3_kernel.F90	5;"	s
 fequil_boundary	m_fequil_boundary.F90	1;"	a
 fequil_difference	m_fequil_boundary.F90	169;"	f
 fequil_value	m_fequil_boundary.F90	59;"	f
+fft_workspace	m_pseudo2D.F90	7;"	t
 fftw3	mod_fftw3.F90	1;"	a
 fillghosts	m_fillghosts.F90	4;"	s
 find_interval	m_atmospheric_grid.F90	214;"	s
@@ -276,8 +277,9 @@ postcoll	m_postcoll.F90	3;"	s
 postcoll_kernel	m_postcoll_kernel.F90	5;"	s
 predicted_measurements	m_predicted_measurements.F90	8;"	s
 printdefines	m_printdefines.F90	3;"	s
-pseudo2D	m_pseudo2D.F90	27;"	s
-pseudo2D_finalize	m_pseudo2D.F90	13;"	s
+pseudo2D	m_pseudo2D.F90	64;"	s
+pseudo2D_finalize	m_pseudo2D.F90	33;"	s
+pseudo2D_prepare	m_pseudo2D.F90	40;"	s
 read_bathymetry	m_read_bathymetry.F90	3;"	s
 read_integer_parameter	mod_turbine_def.F90	382;"	s
 read_real_parameter	mod_turbine_def.F90	353;"	s
@@ -285,6 +287,7 @@ readinfile	m_readinfile.F90	141;"	s
 readrestart	m_readrestart.F90	65;"	s
 regularization	m_regularization.F90	4;"	s
 regularization_kernel	m_regularization_kernel.F90	4;"	s
+release_workspace	m_pseudo2D.F90	18;"	s
 rhotest	m_rhotest.F90	3;"	s
 save_uvw	m_save_uvw.F90	3;"	s
 saverestart	m_saverestart.F90	65;"	s

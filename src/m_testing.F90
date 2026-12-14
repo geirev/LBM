@@ -17,7 +17,7 @@ subroutine testing(it,f,feq)
    attributes(device) :: f
    attributes(device) :: feq
 #endif
-   real(kind=4) :: f_h(nl,0:nx+1,0:ny+1,0:nz+1)
+   real(kind=4), allocatable :: f_h(:,:,:,:)
    logical ex
    integer iunit,i,j,k,l
    real(kind=8) fsum
@@ -31,6 +31,7 @@ subroutine testing(it,f,feq)
    character(len=100) fname
 
    if (.not. ltesting) return
+   allocate(f_h(nl,0:nx+1,0:ny+1,0:nz+1))
 ! File names
    ir=0
 #ifdef MPI
@@ -81,6 +82,8 @@ subroutine testing(it,f,feq)
          write(iunit)f_h
       close(iunit)
    endif
+
+   deallocate(f_h)
 
 end subroutine
 end module

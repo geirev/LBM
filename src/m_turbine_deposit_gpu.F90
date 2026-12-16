@@ -60,9 +60,9 @@ subroutine turbine_deposit_gpu(F_turb, xg, yg, zg, Fvec, np)
        F_turb, xg, yg, zg, Fvec, np, &
        nx, ny, nz, nyg, jstart_in, jend_in, krad, sigma2)
 
-   istat = cudaDeviceSynchronize()
+   istat = cudaGetLastError()
    if (istat /= cudaSuccess) then
-     write(*,*) "Kernel execution failed:", cudaGetErrorString(istat)
+     write(*,*) "Kernel launch failed:", cudaGetErrorString(istat)
      stop
    end if
 #endif

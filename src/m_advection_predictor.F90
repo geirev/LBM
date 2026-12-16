@@ -19,37 +19,44 @@ subroutine advection_predictor(tempS,tempin,u,v,w,tau,n)
    real, intent(in)    :: w(0:nx+1,0:ny+1,0:nz+1)
    real, intent(in)    :: tau(0:nx+1,0:ny+1,0:nz+1)
 
-   real            :: weights(-1:1,-1:1,-1:1)
-   real, parameter :: weights_h(-1:1,-1:1,-1:1) = reshape(&
-                         [ 0.125, 0.250, 0.125, 0.250, 1.000, 0.250, 0.125, 0.250, 0.125, &
-                           0.250, 1.000, 0.250, 1.000,-10.000, 1.000, 0.250, 1.000, 0.250, &
-                           0.125, 0.250, 0.125, 0.250, 1.000, 0.250, 0.125, 0.250, 0.125 ], shape(weights_h) )
 #ifdef _CUDA
    attributes(device) :: tempin
    attributes(device) :: temps
    attributes(device) :: u,v,w,tau
-   attributes(device) :: weights
    integer :: tx, ty, tz, bx, by, bz
 #endif
-   integer, parameter :: icpu=30
+   integer, parameter :: icpu=29
    integer i,j,k
    integer :: isel1, isel2, jsel1, jsel2
    integer :: nsel
    call cpustart()
 
-   weights=weights_h
 
 #ifdef _CUDA
-   tx=ntx; bx=(n*(nx+1)+tx-1)/tx
+   tx=ntx
    ty=nty; by=(ny+ty-1)/ty
    tz=ntz; bz=(nz+tz-1)/tz
 #endif
 
-   call advection_predictor_kernel&
+   if (n == 1) then
 #ifdef _CUDA
-        &<<<dim3(bx,by,bz), dim3(tx,ty,tz)>>>&
+      bx=(nx+tx-1)/tx
 #endif
-        &(tempin, temps, u, v, w, weights, tau, n)
+      call advection_predictor_scalar_kernel&
+#ifdef _CUDA
+           &<<<dim3(bx,by,bz), dim3(tx,ty,tz)>>>&
+#endif
+           &(tempin, temps, u, v, w, tau)
+   else
+#ifdef _CUDA
+      bx=(n*(nx+1)+tx-1)/tx
+#endif
+      call advection_predictor_kernel&
+#ifdef _CUDA
+           &<<<dim3(bx,by,bz), dim3(tx,ty,tz)>>>&
+#endif
+           &(tempin, temps, u, v, w, tau, n)
+   endif
 
    call cpufinish(icpu)
 

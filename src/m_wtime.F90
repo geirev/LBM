@@ -93,8 +93,8 @@ subroutine cpuprint()
        'Sponge tau',          & ! 26
        'Coriolis forcing',    & ! 27
        'buoyancy force',      & ! 28
-       '---------',           & ! 29
-       'tracer',              & ! 30
+       'tracer predictor',    & ! 29
+       'tracer corrector',    & ! 30
        'pseudo2DA',           & ! 31
        'pseudo2DB',           & ! 32
        'pseudo2DC (FFT)',     & ! 33

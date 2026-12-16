@@ -202,26 +202,6 @@ Running in single precision is about 3 faster than using double precision.
 
 Running on the D3Q19 lattice reduces the CPU time with around 40 % but seems to introduce some noise for high Reynolds number flow.
 
-A test running 200 time steps on single CPU, with OPEN-MP, and GPU for a domain of 121x121x928 gave the following wall times. The commands in this historical benchmark predate the `CASE` option and the CUDA/OpenMP defaults; they are retained for historical reference, not as current build commands:
-
-```bash
-single-core     (gfortran)  :  753.83 s   (make -B GFORTRAN=1)
-single-core     (nvfortran) : 1096.98 s   (make -B)
-open-mp 18 cores (nvfortran):  176.39 s   (make -B MP=1)
-open-mp 24 cores (gfortran) :  140.07 s   (make -B GFORTRAN=1 MP=1)
-GPU             (nvfortran) :    7.00 s   (make -B CUDA=1)
-```
-The simulations were run on a "Lenovo Legion 7 Pro" laptop with a "Core Ultra 9 275 HX" (having 24 independent cores)
-and the gpu card is "Nvidia RTX 5090."
-
-
-<p align="center">
-<img src="plots/gpu.png" width="500">
-</p>
-
-This plot clearly shows that GPU is the optimal choice for heavy simulations, while CPU scaling beyond 10-16 cores is inefficient.
-Also, for single core and OPEN-MP gfortran is faster than nvfortran with the compiler flags currently used.
-
 ## 4. Run the code
 
 Build the desired case from `src/`, then create a separate run directory, preferably on a scratch disk or work area.

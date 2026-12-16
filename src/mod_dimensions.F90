@@ -26,15 +26,15 @@ module mod_dimensions
    integer, parameter :: nx=1720, ny=235, ntiles=4, nz=52
    integer, parameter :: ntracer=0
 #elif CASE == 5
-   ! Dudgeon, dx=20 m: 789 x 477(477) x 20
+   ! Dudgeon, dx=20 m: 789 x 477(477 per tile) x 20
    integer, parameter :: nx=789, ny=477, ntiles=1, nz=20
    integer, parameter :: ntracer=0
 #elif CASE == 6
    ! Dudgeon, dx=10 m: 1577 x 954(477 per tile) x 40
-   integer, parameter :: nx=1577, ny=477, ntiles=2, nz=40
+   integer, parameter :: nx=1577, ny=954, ntiles=1, nz=40
    integer, parameter :: ntracer=0
 #elif CASE == 7
-   ! Dudgeon, dx=15 m: 1051 x 636 x 28
+   ! Dudgeon, dx=15 m: 1051 x 636(318 per tile) x 28
    integer, parameter :: nx=1051, ny=318, ntiles=2, nz=28
    integer, parameter :: ntracer=0
 #elif CASE == 8
@@ -46,7 +46,7 @@ module mod_dimensions
    integer, parameter :: nx=460, ny=240, ntiles=1, nz=240
    integer, parameter :: ntracer=0
 #elif CASE == 10
-   ! Wind turbine yaw test
+   ! Wind turbine yaw test, 4 m: 240 x 240(120 per tile) x 60
    integer, parameter :: nx=240, ny=120, ntiles=2, nz=60
    integer, parameter :: ntracer=0
 #elif CASE == 11
@@ -76,6 +76,14 @@ module mod_dimensions
 #elif CASE == 17
    ! Barcelona, dx=2 m
    integer, parameter :: nx=453, ny=437, ntiles=1, nz=67
+   integer, parameter :: ntracer=0
+#elif CASE == 18
+   ! Dudgeon, dx=15 m: 1051 x 266 x 28
+   integer, parameter :: nx=1051, ny=266, ntiles=1, nz=28
+   integer, parameter :: ntracer=0
+#elif CASE == 19
+   ! Dudgeon, dx=10 m: 1577 x 400 x 40
+   integer, parameter :: nx=1577, ny=400, ntiles=1, nz=40
    integer, parameter :: ntracer=0
 #else
 #error "Unknown CASE: choose an integer from 1 through 17"

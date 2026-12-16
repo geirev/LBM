@@ -1,9 +1,7 @@
 F90SOURCE = \
 	m_abl_initialize.F90 \
-	m_advection.F90 \
 	m_advection_corrector.F90 \
 	m_advection_corrector_kernel.F90 \
-	m_advection_kernel.F90 \
 	m_advection_predictor.F90 \
 	m_advection_predictor_kernel.F90 \
 	m_airfoil.F90 \

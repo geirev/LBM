@@ -108,12 +108,12 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
    real,            allocatable :: kin_global(:,:)   ! global actuator-point kinematics
    real,            allocatable :: Fvec_global(:,:)  ! (3,np): corrected global forces
 
-   real,            allocatable :: xg_h(:),yg_h(:),zg_h(:) ! (np)
+   real, save,      allocatable :: xg_h(:),yg_h(:),zg_h(:) ! (np)
 #ifdef _CUDA
-   real, device,    allocatable :: xg(:),yg(:),zg(:) ! (np)
+   real, device, save, allocatable :: xg(:),yg(:),zg(:) ! (np)
 #endif
 #ifdef _CUDA
-   real, device,    allocatable :: Fvec(:,:)         ! (3, np)
+   real, device, save, allocatable :: Fvec(:,:)         ! (3, np)
 #else
    real,            allocatable :: Fvec(:,:)         ! (3, np)
 #endif
@@ -221,6 +221,12 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
 !-----------------------------------------------------------------------------------
 #ifdef _CUDA
 ! device computation
+! Retain deposition buffers between timesteps; resize if np changes.
+      if (allocated(xg_h)) then
+         if (size(xg_h) /= np) then
+            deallocate(xg_h,yg_h,zg_h,xg,yg,zg,Fvec)
+         endif
+      endif
       if (.not.allocated(xg_h)) allocate(xg_h(np))
       if (.not.allocated(yg_h)) allocate(yg_h(np))
       if (.not.allocated(zg_h)) allocate(zg_h(np))

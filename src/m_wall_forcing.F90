@@ -7,6 +7,7 @@ subroutine wall_forcing(external_forcing,rho,u,v)
    use m_readinfile,   only : p2l,z0
 #ifdef _CUDA
    use m_readinfile,   only : ntx,nty
+   use cudafor, only : dim3
 #endif
    use m_wall_forcing_kernel
    use m_wtime
@@ -34,9 +35,9 @@ subroutine wall_forcing(external_forcing,rho,u,v)
    integer :: tx,ty,bx,by
 #endif
 
-   integer, parameter :: icpu=9
+   integer, parameter :: icpu=16
 
-   call cpustart()
+   call cpustart(icpu)
 
    ! Roughness length in lattice units
    z0_lattice = z0/p2l%length

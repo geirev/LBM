@@ -5,6 +5,7 @@ subroutine boundarycond_pottemp(pottemp)
    use m_readinfile,   only : ibnd,jbnd,kbnd,iablvisc,istable
 #ifdef _CUDA
    use m_readinfile, only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
    use m_wtime
    use m_boundary_periodic_i_kernel
@@ -18,14 +19,14 @@ subroutine boundarycond_pottemp(pottemp)
 #ifdef _CUDA
    attributes(device) :: pottemp
 #endif
-   integer, parameter :: icpu=11
+   integer, parameter :: icpu=13
 #ifdef _CUDA
    integer :: tx, ty, tz, bx, by, bz
 #endif
 
    if (iablvisc /= 2) return
 
-   call cpustart()
+   call cpustart(icpu)
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Update sides for inflow conditions for periodic boundary conditions in i-direction
    if (ibnd==0) then

@@ -10,7 +10,9 @@ subroutine heatflux(pottemp)
 #endif
    use m_readinfile, only : iablvisc,istable,p2l
    use m_theta_fluxbc_kernel
+   use m_wtime, only : cpustart, cpufinish
    implicit none
+   integer, parameter :: icpu = 24
    real, intent(inout) :: pottemp(0:nx+1,0:ny+1,0:nz+1)
 
 #ifdef _CUDA
@@ -42,6 +44,7 @@ subroutine heatflux(pottemp)
 
 
 ! Apply vertical heat-flux BC on θ via the ghost cell k=0
+   call cpustart(icpu)
    if (iablvisc == 2 .and. istable==-1) then
 #ifdef _CUDA
       tx=ntx; bx=(nx+tx-1)/tx
@@ -55,6 +58,7 @@ subroutine heatflux(pottemp)
         &(pottemp, heating)
    endif
 
+   call cpufinish(icpu)
 end subroutine
 end module
 

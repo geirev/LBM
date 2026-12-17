@@ -23,7 +23,9 @@ subroutine averaging_full(u,v,w,rho,pottemp,tracer,lblanking,lfinal)
 #ifdef _CUDA
    use cudafor
 #endif
+   use m_wtime, only : cpustart, cpufinish
    implicit none
+   integer, parameter :: icpu = 8
    real, intent(inout)      :: rho(0:nx+1,0:ny+1,0:nz+1)
    real, intent(inout)      ::   u(0:nx+1,0:ny+1,0:nz+1)
    real, intent(inout)      ::   v(0:nx+1,0:ny+1,0:nz+1)
@@ -47,6 +49,7 @@ subroutine averaging_full(u,v,w,rho,pottemp,tracer,lblanking,lfinal)
    integer :: tx, ty, tz, bx, by, bz
 #endif
 
+   call cpustart(icpu)
    if (ifirst == 1) then
       print '(a)','Starting averaging.'
       allocate(  uave(0:nx+1,0:ny+1,0:nz+1) )
@@ -87,12 +90,15 @@ subroutine averaging_full(u,v,w,rho,pottemp,tracer,lblanking,lfinal)
 #endif
           &(uave, vave, wave, uave2, vave2, wave2, Ti, iave)
 
+      call cpufinish(icpu)
       call diag(itecout,0,rho,uave,vave,wave,pottemp,tracer,lblanking,Ti)
 
+      call cpustart(icpu)
       deallocate( uave , vave , wave , uave2 , vave2 , wave2 , Ti)
       print '(a)','Done with averaging.'
    endif
 
+   call cpufinish(icpu)
 end subroutine
 
 end module

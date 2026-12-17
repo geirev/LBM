@@ -20,8 +20,8 @@ subroutine drift_macrovars(f,feq,rho,u,v,w)
    attributes(device) :: f,feq,rho,u,v,w
    integer :: tx,ty,tz,bx,by,bz
 #endif
-   integer, parameter :: icpu=12 ! Combined drift and macrovars timing.
-   call cpustart()
+   integer, parameter :: icpu=2 ! Combined drift and macrovars timing.
+   call cpustart(icpu)
 #ifdef _CUDA
    tx=ntx; bx=(nx+tx/32-1)/(tx/32)
    ty=nty; by=(ny+ty-1)/ty

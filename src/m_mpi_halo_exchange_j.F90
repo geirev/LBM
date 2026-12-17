@@ -31,12 +31,12 @@ subroutine mpi_halo_exchange_j(f,nl)
    integer :: plane_elems
 #endif
 #ifdef MPI
-   integer, parameter :: icpu=25
+   integer, parameter :: icpu=9
 
    ! Serial/single-rank boundary conditions are handled by boundarycond.
    if (mpi_nprocs == 1) return
 
-   call cpustart()
+   call cpustart(icpu)
 
 !   call mpi_halo_buffers_alloc(nl)
 

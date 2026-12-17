@@ -13,8 +13,8 @@ subroutine solids(f,blanking)
 #endif
    real tmp
    integer i,j,k,l
-   integer, parameter :: icpu=10
-   call cpustart()
+   integer, parameter :: icpu=25
+   call cpustart(icpu)
 
 #ifdef _CUDA
 !$cuf kernel do(3) <<<*,*>>>

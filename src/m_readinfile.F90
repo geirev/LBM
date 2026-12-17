@@ -90,7 +90,7 @@ module m_readinfile
 
    logical  ldump            ! Dump diagnostic files to disk
    logical  lmeasurements    ! Used in data-assimilation experiments
-   logical  ltiming          ! Enable kernel timing; false avoids synchronizations
+   logical :: ltiming = .false. ! Enable kernel timing; false avoids synchronizations
 
 !===============================================================================
 !  Turbines

@@ -5,6 +5,7 @@ subroutine boundarycond_tracer(tracer)
    use m_readinfile,   only : ibnd,jbnd,kbnd,rho0,udir,iablvisc,istable
 #ifdef _CUDA
    use m_readinfile, only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
    use m_wtime
 
@@ -19,13 +20,13 @@ subroutine boundarycond_tracer(tracer)
 #ifdef _CUDA
    attributes(device) :: tracer
 #endif
-   integer, parameter :: icpu=11
+   integer, parameter :: icpu=13
 #ifdef _CUDA
    integer :: tx, ty, tz, bx, by, bz
 #endif
 
    if (ntracer == 0) return
-   call cpustart()
+   call cpustart(icpu)
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Periodic boundary conditions in i-direction

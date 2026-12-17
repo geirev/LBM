@@ -32,10 +32,10 @@ subroutine fequil3(feq, rho, u, v, w)
    real, parameter :: inv2cs4 = 1.0/(2.0*cs4)
    real, parameter :: inv2cs6 = 1.0/(2.0*cs6)
    real, parameter :: inv6cs6 = 1.0/(6.0*cs6)
-   integer, parameter :: icpu=4
+   integer, parameter :: icpu=35
 
 
-   call cpustart()
+   call cpustart(icpu)
 #ifdef _CUDA
       tx=ntx; bx=(nx+tx-1)/tx
       ty=nty; by=(ny+ty-1)/ty

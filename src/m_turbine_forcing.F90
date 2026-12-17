@@ -122,9 +122,12 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
 #endif
    real, parameter :: pi2=2.0*acos(-1.0)
    integer :: p, np, ierr, ncontrol, itimestep
+   integer, parameter :: icpu_controller=19, icpu_distribution=20, icpu_points=18
+   integer, parameter :: icpu_mpi=21, icpu_aero=14, icpu_feedback=22
+   integer, parameter :: icpu_diag=23, icpu_deposit=17
    logical newfile
 
-   call cpustart()
+   call cpustart(icpu_controller)
    ncontrol = max(1,nint(dtcontrol/p2l%time))
 !-----------------------------------------------------------------------
 ! 1. Update turbine controllers:
@@ -144,6 +147,8 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
 !-----------------------------------------------------------------------
 ! 2. Update rotor azimuth.
 !-----------------------------------------------------------------------
+   call cpufinish(icpu_controller)
+   call cpustart(icpu_distribution,sync=.false.)
    turbines_in(:)%theta = modulo(turbines_in(:)%theta+turbines_in(:)%omegand,pi2)
 
 
@@ -156,13 +161,13 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
    call turbine_distribute_points(turbines_in, points_global)
    np = size(points_global)
 
-   call cpufinish(21)
+   call cpufinish(icpu_distribution)
 
 
 
 
 
-   call cpustart()
+   call cpustart(icpu_points)
 ! 4. Sample actuator-point kinematics on the owning MPI tile.
 !
 !    kin(1,p) = axial CFD velocity in rotor coordinates
@@ -177,11 +182,13 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
    Fvec_global= 0.0
 
    call turbine_point_kinematics_gpu(points_global,rho,u,v,w,kin_local,np)
-   call cpufinish(22)
+   call cpufinish(icpu_points)
 
 #ifdef MPI
 ! 5. Assemble the complete actuator-point velocity field on every rank.
+   call cpustart(icpu_mpi,sync=.false.)
    call MPI_Allreduce(kin_local,kin_global,3*np,MPI_REAL,MPI_SUM,MPI_COMM_WORLD,ierr)
+   call cpufinish(icpu_mpi)
 #else
    kin_global=kin_local
 #endif
@@ -190,22 +197,25 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
 !    compute the final actuator forces.  The correction is used for ALM
 !    turbines only; ADM-R points use the uncorrected sampled velocities.
 !
-   call cpustart()
+   call cpustart(icpu_aero,sync=.false.)
    call turbine_smearing_forces(turbines_in,points_global,kin_global, &
                                 Fvec_global,np,p2l%length,p2l%vel, &
                                 p2l%time,itimestep,use_smearing,use_prandtl, &
                                 smearing_method=smearing_method)
-   call cpufinish(23)
+   call cpufinish(icpu_aero)
 
 
 
 !-----------------------------------------------------------------------
 ! Update aerodynamic feedback for the next pitch-controller step.
 !-----------------------------------------------------------------------
+   call cpustart(icpu_feedback,sync=.false.)
    call turbine_controller_feedback(turbines_in,points_global, &
                                     Fvec_global,np,itimestep)
+   call cpufinish(icpu_feedback)
 
 ! Turbine aerodynamic diagnostics
+   call cpustart(icpu_diag,sync=.false.)
   if (mod(itimestep,100*ncontrol) == 0) then
       call turbine_diagnostics(turbines_in, points_global, Fvec_global, np)
   endif
@@ -214,10 +224,11 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
      if (itimestep==1) newfile=.true.
      call turbine_diagnostics_timeseries(turbines_in,points_global,Fvec_global,np,itimestep,newfile)
      newfile=.false.
+   call cpufinish(icpu_diag)
 !  endif
 
 ! 6. Clear local forcing field and deposit smoothed forces
-   call cpustart()
+   call cpustart(icpu_deposit)
 !-----------------------------------------------------------------------------------
 #ifdef _CUDA
 ! device computation
@@ -260,7 +271,7 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
 
    deallocate(kin_local,kin_global,Fvec_global)
    deallocate(points_global)
-   call cpufinish(24)
+   call cpufinish(icpu_deposit)
 
 end subroutine turbine_forcing
 

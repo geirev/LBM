@@ -4,7 +4,6 @@ program LatticeBoltzmann
 #endif
    use m_mechanical_ablvisc
    use m_abl_initialize
-   use m_advection
    use m_advection_predictor
    use m_atmospheric_grid
    use m_advection_corrector
@@ -126,6 +125,8 @@ program LatticeBoltzmann
    attributes(device) :: external_forcing
 #endif
 
+   integer, parameter :: icpu_forcing=11
+   real(real64) :: phase_start, total_start, init_elapsed, ts_elapsed, final_elapsed
    integer :: it,ir,i
    logical :: lsolids=.false.
 
@@ -142,7 +143,8 @@ program LatticeBoltzmann
 #else
    call printdefines()
 #endif
-   call cpustart()
+   total_start = wtime()
+   phase_start = total_start
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Reading all input parameters
@@ -299,7 +301,7 @@ program LatticeBoltzmann
    endif
    tau = 3.0*kinevisc + 0.5 ! static and constant tau also for ghost zones in case they are used
 
-   call cpufinish(1)
+
 
 #ifdef _CUDA
    if (ir == 0) call gpu_meminfo('time stepping')
@@ -318,6 +320,9 @@ program LatticeBoltzmann
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
    if (ir == 0) print *,'Start timestepping loop'
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+   init_elapsed = timing_now() - phase_start
+   call cpureset()
+   phase_start = wtime()
    do it = nt0+1, nt1
       if ((mod(it, 10) == 0) .or. it == nt1) then
          if (ir==0) write(*,'(a,i6,a,f10.2,a)')'Iteration: ',it,' Time: ',real(it)*p2l%time,' s.'
@@ -327,9 +332,11 @@ program LatticeBoltzmann
 ! start time step with f1,rho,u,v,w given
 
 ! External forcing
+      call cpustart(icpu_forcing)
       external_forcing=0.0
       uvel(:)=uvel_time(it)*uvel_shear(:)
       udir=udir_time(it)
+      call cpufinish(icpu_forcing)
 
       if (nturbines > 0) &
          call turbine_forcing(external_forcing,turbines,rho,u,v,w,it)
@@ -429,13 +436,12 @@ program LatticeBoltzmann
 
       call diag(itecout,it,rho,u,v,w,p1,t1,lblanking)
 
-      call cpustart()
 ! Averaging for diagnostics
       if (laveraging) then
          if (avestart < it .and. it < avesave) call averaging_full(u,v,w,rho,p1,t1,lblanking,.false.)
          if (it == avesave)                    call averaging_full(u,v,w,rho,p1,t1,lblanking,.true.)
       endif
-      call cpufinish(15)
+
 
 ! Updating input turbulence matrix
       if (inflowturbulence) then
@@ -453,10 +459,11 @@ program LatticeBoltzmann
    enddo
 
 
-   call cpustart()
+   ts_elapsed = timing_now() - phase_start
+   call cpusnapshot()
+   phase_start = wtime()
    call saverestart(it-1,f1,uu,vv,ww,p1,t1)
-   call cpufinish(16)
-   if (ir==0) call cpuprint()
+
 
    if (allocated(uu       ))  deallocate(uu            )
    if (allocated(vv       ))  deallocate(vv            )
@@ -465,6 +472,8 @@ program LatticeBoltzmann
    if (allocated(tracerB  ))  deallocate(tracerB       )
 
    call testing(it,f1,f2)
+   final_elapsed = timing_now() - phase_start
+   call cpuprint(init_elapsed,ts_elapsed,final_elapsed,timing_now()-total_start)
 
 #ifdef MPI
    call mpi_decomp_finalize()

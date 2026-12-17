@@ -14,6 +14,7 @@ subroutine boundarycond(f1,f2,uvel)
    use m_readinfile, only : ibnd,jbnd,kbnd,udir,rho0,ibgk
 #ifdef _CUDA
    use m_readinfile, only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
 #ifdef MPI
    use mpi
@@ -50,7 +51,7 @@ subroutine boundarycond(f1,f2,uvel)
    attributes(device) :: f1,f2,uvel,rho
    integer :: tx,ty,tz,bx,by,bz
 #endif
-   integer, parameter :: icpu=11
+   integer, parameter :: icpu=4
    integer :: opt_i1,opt_iN,opt_j1,opt_jN,opt_k1,opt_kN
    integer :: opt_ij,opt_ik,opt_jk,opt_ijk
    real, parameter :: pi=acos(-1.0)
@@ -60,7 +61,7 @@ subroutine boundarycond(f1,f2,uvel)
    real, parameter :: inv6cs6 = 1.0/(6.0*cs6)
    logical j0_is_phys, jN_is_phys
 
-   call cpustart()
+   call cpustart(icpu)
 
    if (kbnd == 1) error stop 'boundarycond: open boundary kbnd=1 is not implemented'
 

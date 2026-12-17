@@ -29,13 +29,13 @@ subroutine coriolis_forcing(external_forcing,rho,u,v,uvel)
 #endif
 
    real, parameter :: pi = 3.14159265358979323846
-   integer, parameter :: icpu = 27
+   integer, parameter :: icpu = 26
 
    real :: cosdir,sindir
 
    if (fcor == 0.0) return
 
-   call cpustart()
+   call cpustart(icpu)
 
    cosdir = cos(udir*pi/180.0)
    sindir = sin(udir*pi/180.0)

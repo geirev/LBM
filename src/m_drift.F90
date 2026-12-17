@@ -7,6 +7,7 @@ subroutine drift(f,feq)
    use mod_D3Q27setup, only : nl
 #ifdef _CUDA
    use m_readinfile,  only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
    use m_wtime
    use m_drift_kernel
@@ -18,9 +19,9 @@ subroutine drift(f,feq)
    attributes(device) :: f, feq
    integer :: tx, ty, tz, bx, by, bz
 #endif
-   integer, parameter :: icpu=12
+   integer, parameter :: icpu=31
 
-   call cpustart()
+   call cpustart(icpu)
 
 #ifdef _CUDA
    ! Parallelise over flattened (l,i) index in x, and j,k as usual

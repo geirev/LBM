@@ -9,6 +9,7 @@ subroutine inflow_turbulence_forcing( &
       iturb_pos,nturb_perim,iturb_i,iturb_j,iturb_s,iturb_face,uu,vv,ww
 #ifdef _CUDA
    use m_readinfile, only : nty,ntz
+   use cudafor, only : dim3
 #endif
    use m_readinfile, only : ibnd,jbnd,damp_oblique_inflow,spread_inflow_turbulence
    use m_inflow_turbulence_forcing_kernel
@@ -35,11 +36,11 @@ subroutine inflow_turbulence_forcing( &
    integer :: tx,ty,bx,by
 #endif
 
-   integer, parameter :: icpu=3
+   integer, parameter :: icpu=15
 
    if (nturb_perim == 0) return
    if (ibnd /= 1 .and. jbnd /= 1) return
-   call cpustart()
+   call cpustart(icpu)
 
    lit=mod(it,nrturb)
    if (lit == 0) lit=nrturb

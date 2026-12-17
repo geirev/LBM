@@ -41,7 +41,7 @@ subroutine diag(filetype,it,rho,u,v,w,pottemp,tracer,lblanking,Ti)
    character(len=4)   :: ext
    character(len=2)   :: ctag2
    character(len=200) :: fname
-   integer, parameter :: icpu = 14
+   integer, parameter :: icpu = 10
    integer ir,l
    logical :: upper_halo
 
@@ -60,7 +60,7 @@ subroutine diag(filetype,it,rho,u,v,w,pottemp,tracer,lblanking,Ti)
       if (ntracer > 0)   call mpi_halo_exchange_j(tracer,ntracer)
    endif
 #endif
-   call cpustart()
+   call cpustart(icpu)
 
    ! -------------------------
    ! Decide "cit", variables, num_of_vars

@@ -70,7 +70,9 @@ subroutine boundary_mass_monitor(rho,u,v,it)
    use cudafor
 #endif
 
+   use m_wtime, only : cpustart, cpufinish
    implicit none
+   integer, parameter :: icpu = 30
 
 
 !-----------------------------------------------------------------------
@@ -175,6 +177,7 @@ subroutine boundary_mass_monitor(rho,u,v,it)
 ! global j dimension.
 !=======================================================================
 
+   call cpustart(icpu)
    ncells_local = real(nx)*real(ny)*real(nz)
 
 #ifdef MPI
@@ -397,6 +400,7 @@ subroutine boundary_mass_monitor(rho,u,v,it)
    it_previous   = it
 
 
+   call cpufinish(icpu)
 end subroutine boundary_mass_monitor
 
 end module m_boundary_mass_monitor

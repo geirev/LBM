@@ -24,9 +24,9 @@ subroutine compute_fneq(f, feq)
 #endif
 
    integer, parameter :: ntot=nl*(nx+2)*(ny+2)*(nz+2)
-   integer, parameter :: icpu=17
+   integer, parameter :: icpu=37
 
-   call cpustart()
+   call cpustart(icpu)
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Computing non-equilibrium distribution defined in \citet{fen21a} between Eqs (32) and (33)

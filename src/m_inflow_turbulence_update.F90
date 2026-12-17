@@ -45,8 +45,8 @@ subroutine inflow_turbulence_update(uu,vv,ww,nrturb,lfirst)
    real, allocatable :: last_host(:,:), block_host(:,:,:)
 #endif
 #endif
-   integer, parameter :: icpu=19
-   call cpustart()
+   integer, parameter :: icpu=3
+   call cpustart(icpu)
 
    ! Forcing perimeter: iturb_pos=0 is on the boundary fluid nodes.
    i0  = 1+iturb_pos

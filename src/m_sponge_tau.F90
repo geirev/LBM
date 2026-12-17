@@ -10,6 +10,7 @@ subroutine sponge_tau(tau,tau_max,nsponge_i,nsponge_j)
    use m_readinfile,  only : ibnd,jbnd
 #ifdef _CUDA
    use m_readinfile,  only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
 #ifdef MPI
    use mpi
@@ -26,10 +27,10 @@ subroutine sponge_tau(tau,tau_max,nsponge_i,nsponge_j)
    attributes(device) :: tau
    integer :: tx, ty, tz, bx, by, bz
 #endif
-   integer, parameter :: icpu=13
+   integer, parameter :: icpu=27
    logical :: j0_is_phys, jN_is_phys
 
-   call cpustart()
+   call cpustart(icpu)
 
 #ifdef MPI
    j0_is_phys = (south == MPI_PROC_NULL)

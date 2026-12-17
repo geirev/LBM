@@ -19,8 +19,8 @@ subroutine macrovars(rho,u,v,w,f)
    attributes(device) :: f,rho,u,v,w
    integer :: tx,ty,tz,bx,by,bz
 #endif
-   integer, parameter :: icpu=13
-   call cpustart()
+   integer, parameter :: icpu=32
+   call cpustart(icpu)
 #ifdef _CUDA
    tx=ntx; bx=(nx+tx-1)/tx
    ty=nty; by=(ny+ty-1)/ty

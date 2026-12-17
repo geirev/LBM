@@ -34,9 +34,9 @@ subroutine regularization(f, feq, u, v, w)
    real, parameter :: inv2cs6 = 1.0/(2.0*cs6)
    real, parameter :: inv6cs6 = 1.0/(6.0*cs6)
    integer, parameter :: ntot=nl*(nx+2)*(ny+2)*(nz+2)
-   integer, parameter :: icpu=5
+   integer, parameter :: icpu=34
 
-   call cpustart()
+   call cpustart(icpu)
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 

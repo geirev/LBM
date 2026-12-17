@@ -6,6 +6,7 @@ subroutine forcings_apply(f,external_forcing,rho,u,v,w)
    use m_readinfile   , only : ibgk
 #ifdef _CUDA
    use m_readinfile,    only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
    use mod_turbines, only : t_imin,t_imax, t_jmin,t_jmax, t_kmin,t_kmax
    use m_forcings_apply_kernel
@@ -35,9 +36,9 @@ subroutine forcings_apply(f,external_forcing,rho,u,v,w)
    real :: inv2cs4
    real :: inv6cs6
    real :: ratio
-   integer, parameter :: icpu=7
+   integer, parameter :: icpu=33
 
-   call cpustart()
+   call cpustart(icpu)
 
    inv1cs2 = 1.0/(cs2)
    inv2cs4 = 1.0/(2.0*cs4)

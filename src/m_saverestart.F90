@@ -75,7 +75,9 @@ subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
    use m_mpi_decomp_init, only : mpi_rank
 #endif
 
+   use m_wtime, only : cpustart, cpufinish
    implicit none
+   integer, parameter :: icpu = 12
 
    integer, intent(in) :: it
 
@@ -124,6 +126,7 @@ subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
 !-----------------------------------------------------------------------
 
    if (.not. ldump) return
+   call cpustart(icpu)
 
 
 !-----------------------------------------------------------------------
@@ -461,6 +464,7 @@ subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
    print *, 'saverestart: completed, rank=',ir
 
 
+   call cpufinish(icpu)
 end subroutine saverestart
 
 end module m_saverestart

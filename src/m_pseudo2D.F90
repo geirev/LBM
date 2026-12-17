@@ -18,9 +18,10 @@ contains
 ! Generate complete phase blocks on the calling thread, in component order.
 ! Preserve the original random_number array shape, including both Nyquist rows.
 subroutine pseudo2D_prepare_phases(nx,ny,lde,slot)
-   use m_wtime, only: wtime, walltime
+   use m_wtime, only: wtime, cpuadd
    use m_readinfile, only: ltiming
    integer, intent(in) :: nx,ny,lde,slot
+   integer, parameter :: icpu = 40
    integer :: j,n1,n2
    real(kind(1.0D+00)) :: tlocal
    if (slot < 1 .or. slot > 3 .or. lde < 1) error stop 'pseudo2D: invalid phase block'
@@ -36,7 +37,7 @@ subroutine pseudo2D_prepare_phases(nx,ny,lde,slot)
    do j=1,lde
       call random_number(w%phases(:,:,j))
    enddo
-   if (ltiming) walltime(31)=walltime(31)+wtime()-tlocal
+   if (ltiming) call cpuadd(icpu,wtime()-tlocal)
    end associate
 end subroutine pseudo2D_prepare_phases
 
@@ -110,7 +111,7 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
    use, intrinsic :: iso_fortran_env, only : output_unit
    use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
    use mod_fftw3
-   use m_wtime, only : wtime, walltime
+   use m_wtime, only : wtime, cpuadd
    use m_readinfile, only : ltiming
    implicit none
    logical, intent(in) :: verbose
@@ -124,8 +125,9 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
    logical, intent(in), optional :: lmean ! random mean
 
    integer, optional, intent(in) :: workspace
+   integer, parameter :: icpu_fft=38, icpu_copy=39, icpu_phase=40, icpu_spectrum=41
    integer :: slot, itimer
-   real(kind(1.0D+00)) :: local_times(31:34)
+   real(kind(1.0D+00)) :: local_times(icpu_fft:icpu_spectrum)
    real r1,r2,c
 
 
@@ -242,13 +244,13 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
       if (precomputed) then
          if (ltiming) tlocal=wtime()
          phi=work(slot)%phases(:,:,j)
-         if (ltiming) local_times(32)=local_times(32)+wtime()-tlocal
+         if (ltiming) local_times(icpu_spectrum)=local_times(icpu_spectrum)+wtime()-tlocal
       else
          if (ltiming) tlocal=wtime()
 !$omp critical(pseudo2d_rng)
          call random_number(phi)
 !$omp end critical(pseudo2d_rng)
-         if (ltiming) local_times(31)=local_times(31)+wtime()-tlocal
+         if (ltiming) local_times(icpu_phase)=local_times(icpu_phase)+wtime()-tlocal
       endif
       if (ltiming) tlocal=wtime()
 
@@ -265,7 +267,7 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
       if (.not.lm) x(0,0)=cmplx(0.0,0.0,kind=kind(x))
       x(0,0)=cmplx(real(x(0,0)),0.0,kind=kind(x))
       if (ltiming) then
-         local_times(32)=local_times(32)+wtime()-tlocal
+         local_times(icpu_spectrum)=local_times(icpu_spectrum)+wtime()-tlocal
          tlocal=wtime()
       endif
 
@@ -275,7 +277,7 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
       call sfftw_execute_dft_c2r(plan,x,y)
 #endif
       if (ltiming) then
-         local_times(33)=local_times(33)+wtime()-tlocal
+         local_times(icpu_fft)=local_times(icpu_fft)+wtime()-tlocal
          tlocal=wtime()
       endif
       do m=1,ny
@@ -283,15 +285,14 @@ recursive subroutine pseudo2D(Amat,nx,ny,lde,rx,ry,dx,dy,n1,n2,theta,verbose,lme
          Amat(i,m,j)=y(i-1,m-1)
       enddo
       enddo
-      if (ltiming) local_times(34)=local_times(34)+wtime()-tlocal
+      if (ltiming) local_times(icpu_copy)=local_times(icpu_copy)+wtime()-tlocal
 
    enddo
 
    end associate
    if (ltiming) then
-      do itimer=31,34
-!$omp atomic update
-         walltime(itimer)=walltime(itimer)+local_times(itimer)
+      do itimer=icpu_fft,icpu_spectrum
+         call cpuadd(itimer,local_times(itimer))
       enddo
    endif
 end subroutine pseudo2D

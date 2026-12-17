@@ -3,12 +3,11 @@ contains
 subroutine advection_corrector(tempout,tempS,tempin,u,v,w,tau,n)
    use mod_dimensions, only : nx, ny, nz
 #ifdef _CUDA
+   use cudafor, only : dim3
    use m_readinfile, only : ntx,nty,ntz
 #endif
    use m_readinfile, only : iablvisc,istable,p2l
    use m_wtime
-   use m_advection_kernel
-   use m_advection_predictor_kernel
    use m_advection_corrector_kernel
 !   use m_theta_profile_reduce
 !   use m_theta_profile_partials
@@ -29,11 +28,11 @@ subroutine advection_corrector(tempout,tempS,tempin,u,v,w,tau,n)
    attributes(device) :: u,v,w,tau
    integer :: tx, ty, tz, bx, by, bz
 #endif
-   integer, parameter :: icpu=30
+   integer, parameter :: icpu=5
    integer i,j,k
    integer :: isel1, isel2, jsel1, jsel2
    integer :: nsel
-   call cpustart()
+   call cpustart(icpu)
 
 
 #ifdef _CUDA

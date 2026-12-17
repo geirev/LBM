@@ -5,6 +5,7 @@ subroutine buoyancy_forcing(external_forcing,pottemp)
    use m_readinfile,    only : p2l,iablvisc
 #ifdef _CUDA
    use m_readinfile,    only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
    use m_buoyancy_forcing_kernel
    use  m_abl_initialize, only : pottemp0
@@ -23,9 +24,9 @@ subroutine buoyancy_forcing(external_forcing,pottemp)
 #ifdef _CUDA
    integer :: tx, ty, tz, bx, by, bz
 #endif
-   integer, parameter :: icpu=8
+   integer, parameter :: icpu=6
 
-   call cpustart()
+   call cpustart(icpu)
    g=9.81
    scaling=g*p2l%time**2/p2l%length
 

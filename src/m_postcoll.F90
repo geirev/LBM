@@ -28,11 +28,11 @@ subroutine postcoll(f, tau, rho, u, v, w, external_forcing, apply_force)
    real, parameter :: inv1cs2=1.0/cs2
    real, parameter :: inv2cs4=1.0/(2.0*cs4)
    real, parameter :: inv6cs6=1.0/(6.0*cs6)
-   integer, parameter :: icpu=18
+   integer, parameter :: icpu=1
    const=2.5*smagorinsky**2
    eps=sqrt(tiny(1.0))
    ablvisc_d=ablvisc
-   call cpustart()
+   call cpustart(icpu)
 #ifdef _CUDA
    tx=ntx; bx=(nx+tx-1)/tx
    ty=nty; by=(ny+ty-1)/ty

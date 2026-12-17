@@ -4,6 +4,7 @@ subroutine advection_predictor(tempS,tempin,u,v,w,tau,n)
    use mod_dimensions, only : nx, ny, nz
 #ifdef _CUDA
    use m_readinfile, only : ntx,nty,ntz
+   use cudafor, only : dim3
 #endif
    use m_readinfile, only : iablvisc,istable,p2l
    use m_wtime
@@ -25,11 +26,11 @@ subroutine advection_predictor(tempS,tempin,u,v,w,tau,n)
    attributes(device) :: u,v,w,tau
    integer :: tx, ty, tz, bx, by, bz
 #endif
-   integer, parameter :: icpu=29
+   integer, parameter :: icpu=7
    integer i,j,k
    integer :: isel1, isel2, jsel1, jsel2
    integer :: nsel
-   call cpustart()
+   call cpustart(icpu)
 
 
 #ifdef _CUDA

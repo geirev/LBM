@@ -3,7 +3,9 @@ contains
 subroutine save_uvw(it,u,v,w)
    use mod_dimensions, only : nx,ny,nz
    use m_readinfile,   only : lmeasurements
+   use m_wtime, only : cpustart, cpufinish
    implicit none
+   integer, parameter :: icpu = 29
    integer, intent(in)  :: it
    real,    intent(in)  :: u(0:nx+1,0:ny+1,0:nz+1)
    real,    intent(in)  :: v(0:nx+1,0:ny+1,0:nz+1)
@@ -19,6 +21,7 @@ subroutine save_uvw(it,u,v,w)
    character(len=6) cit
    integer iunit
    if (.not. lmeasurements) return
+   call cpustart(icpu)
 
    u_h(1:nx,1:ny,1:nz)=u(1:nx,1:ny,1:nz)
    v_h(1:nx,1:ny,1:nz)=v(1:nx,1:ny,1:nz)
@@ -29,6 +32,7 @@ subroutine save_uvw(it,u,v,w)
          write(iunit)u_h,v_h,w_h
    close(iunit)
 
+   call cpufinish(icpu)
 end subroutine
 end module
 

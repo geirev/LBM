@@ -8,7 +8,9 @@ contains
 subroutine predicted_measurements(u,v,w,it)
    use mod_dimensions
    use iso_fortran_env, only : iostat_end
+   use m_wtime, only : cpustart, cpufinish
    implicit none
+   integer, parameter :: icpu = 28
    real, intent(in) :: u(0:nx+1,0:ny+1,0:nz+1)
    real, intent(in) :: v(0:nx+1,0:ny+1,0:nz+1)
    real, intent(in) :: w(0:nx+1,0:ny+1,0:nz+1)
@@ -22,6 +24,7 @@ subroutine predicted_measurements(u,v,w,it)
    character(len=6) :: cit
    character(len=1) :: c
    logical :: ex
+   call cpustart(icpu)
    inquire(file='measurement_loc.in',exist=ex)
    if (.not.ex) then
       print *,'The file measurement_loc.in does not exist'
@@ -86,5 +89,6 @@ subroutine predicted_measurements(u,v,w,it)
       write(iunit,'(i5,tr1,3i4,f10.5)')m,obs(m)%i,obs(m)%j,obs(m)%k,obs(m)%d
    enddo
    close(iunit)
+   call cpufinish(icpu)
 end subroutine
 end module

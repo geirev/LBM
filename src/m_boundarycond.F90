@@ -20,6 +20,7 @@ subroutine boundarycond(f1,f2,uvel)
    use mpi
    use m_mpi_decomp_init, only : north, south
    use m_mpi_halo_exchange_j, only : mpi_halo_exchange_j
+   use m_mpi_halo_exchange_walls, only : mpi_halo_exchange_walls
 #endif
    use m_wtime
 
@@ -131,7 +132,13 @@ subroutine boundarycond(f1,f2,uvel)
 #ifdef MPI
    if (opt_i1 /= 0 .or. opt_k1 /= 0) then
       call cpufinish(icpu)
-      call mpi_halo_exchange_j(f1,nl)
+
+      if (ibnd == 1 .and. jbnd == 1 .and. opt_k1 /= 0) then
+         call mpi_halo_exchange_walls(f1,nl)
+      else
+         call mpi_halo_exchange_j(f1,nl)
+      endif
+
       call cpustart(icpu)
    endif
 #endif

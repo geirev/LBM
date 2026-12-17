@@ -66,6 +66,7 @@ program LatticeBoltzmann
    use m_mpi_decomp_init
    use m_mpi_halo_buffers
    use m_mpi_halo_exchange_j
+   use m_mpi_halo_exchange_macros, only : mpi_halo_exchange_macros
    use m_mpi_decomp_finalize
 #endif
 
@@ -339,6 +340,13 @@ program LatticeBoltzmann
       call cpufinish(icpu_forcing)
 
       if (nturbines > 0) then
+#ifdef MPI
+         call mpi_halo_exchange_macros(rho,u,v,w)
+#endif
+         call turbine_forcing(external_forcing,turbines,rho,u,v,w,it)
+      endif
+
+      if (nturbines < 0) then
 #ifdef MPI
          call mpi_halo_exchange_j(rho,1)
          call mpi_halo_exchange_j(u,1)

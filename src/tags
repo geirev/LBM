@@ -10,7 +10,7 @@ advection_predictor_scalar_kernel	m_advection_predictor_kernel.F90	99;"	s
 airfoil	m_airfoil.F90	4;"	s
 allocerror	m_readrestart.F90	39;"	s
 allocerror	m_saverestart.F90	39;"	s
-apply_periodic_sweep	m_boundarycond.F90	253;"	s
+apply_periodic_sweep	m_boundarycond.F90	260;"	s
 atmospheric_grid	m_atmospheric_grid.F90	1;"	a
 atmospheric_grid_allocate	m_atmospheric_grid.F90	42;"	s
 atmospheric_grid_t	m_atmospheric_grid.F90	19;"	t
@@ -66,7 +66,7 @@ cube	m_cube.F90	3;"	s
 cuda_smearing_available	m_turbine_smearing_forces.F90	160;"	f
 cylinder	m_cylinder.F90	3;"	s
 D3Q27setup	mod_D3Q27setup.F90	1;"	a
-decode_closed	m_boundarycond.F90	241;"	s
+decode_closed	m_boundarycond.F90	248;"	s
 destroy_splitter	m_string.F90	84;"	s
 diag	m_diag.F90	3;"	s
 dimensions	mod_dimensions.F90	7;"	a
@@ -187,6 +187,8 @@ m_mpi_decomp_finalize	m_mpi_decomp_finalize.F90	1;"	m
 m_mpi_decomp_init	m_mpi_decomp_init.F90	1;"	m
 m_mpi_halo_buffers	m_mpi_halo_buffers.F90	1;"	m
 m_mpi_halo_exchange_j	m_mpi_halo_exchange_j.F90	1;"	m
+m_mpi_halo_exchange_macros	m_mpi_halo_exchange_macros.F90	1;"	m
+m_mpi_halo_exchange_walls	m_mpi_halo_exchange_walls.F90	1;"	m
 m_mpi_pack_jplane	m_mpi_pack_jplane.F90	1;"	m
 m_mpi_unpack_jplane	m_mpi_unpack_jplane.F90	1;"	m
 m_netcdfout	m_netcdfout.F90	2;"	m
@@ -242,6 +244,7 @@ m_turbines_bounding_box	m_turbines_bounding_box.F90	1;"	m
 m_wall_forcing	m_wall_forcing.F90	1;"	m
 m_wall_forcing_kernel	m_wall_forcing_kernel.F90	1;"	m
 m_wtime	m_wtime.F90	1;"	m
+macro_plane	m_mpi_halo_exchange_macros.F90	114;"	s
 macrovars	m_macrovars.F90	3;"	s
 macrovars_kernel	m_macrovars_kernel.F90	4;"	s
 make_vortex_radii	m_turbine_smearing_correction.F90	290;"	s
@@ -260,6 +263,8 @@ mpi_halo_buffers	m_mpi_halo_buffers.F90	1;"	a
 mpi_halo_buffers_alloc	m_mpi_halo_buffers.F90	21;"	s
 mpi_halo_buffers_free	m_mpi_halo_buffers.F90	32;"	s
 mpi_halo_exchange_j	m_mpi_halo_exchange_j.F90	3;"	s
+mpi_halo_exchange_macros	m_mpi_halo_exchange_macros.F90	8;"	s
+mpi_halo_exchange_walls	m_mpi_halo_exchange_walls.F90	8;"	s
 mpi_pack_jplane	m_mpi_pack_jplane.F90	4;"	s
 mpi_unpack_jplane	m_mpi_unpack_jplane.F90	4;"	s
 netcdfout	m_netcdfout.F90	4;"	s
@@ -366,6 +371,7 @@ turbines	mod_turbines.F90	1;"	a
 turbines_bounding_box	m_turbines_bounding_box.F90	3;"	s
 wall_forcing	m_wall_forcing.F90	4;"	s
 wall_forcing_kernel	m_wall_forcing_kernel.F90	5;"	s
+wall_plane	m_mpi_halo_exchange_walls.F90	128;"	s
 wrap_180_controller	m_turbine_controller.F90	815;"	f
 wrap_pi	m_turbine_yaw_controller.F90	5;"	f
 wtime	m_wtime.F90	65;"	f

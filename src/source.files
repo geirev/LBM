@@ -77,6 +77,8 @@ F90SOURCE = \
 	m_mpi_decomp_init.F90 \
 	m_mpi_halo_buffers.F90 \
 	m_mpi_halo_exchange_j.F90 \
+	m_mpi_halo_exchange_macros.F90 \
+	m_mpi_halo_exchange_walls.F90 \
 	m_mpi_pack_jplane.F90 \
 	m_mpi_unpack_jplane.F90 \
 	m_netcdfout.F90 \

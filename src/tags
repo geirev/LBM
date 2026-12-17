@@ -10,7 +10,7 @@ advection_predictor_scalar_kernel	m_advection_predictor_kernel.F90	99;"	s
 airfoil	m_airfoil.F90	4;"	s
 allocerror	m_readrestart.F90	39;"	s
 allocerror	m_saverestart.F90	39;"	s
-apply_periodic_sweep	m_boundarycond.F90	244;"	s
+apply_periodic_sweep	m_boundarycond.F90	253;"	s
 atmospheric_grid	m_atmospheric_grid.F90	1;"	a
 atmospheric_grid_allocate	m_atmospheric_grid.F90	42;"	s
 atmospheric_grid_t	m_atmospheric_grid.F90	19;"	t
@@ -66,7 +66,7 @@ cube	m_cube.F90	3;"	s
 cuda_smearing_available	m_turbine_smearing_forces.F90	160;"	f
 cylinder	m_cylinder.F90	3;"	s
 D3Q27setup	mod_D3Q27setup.F90	1;"	a
-decode_closed	m_boundarycond.F90	232;"	s
+decode_closed	m_boundarycond.F90	241;"	s
 destroy_splitter	m_string.F90	84;"	s
 diag	m_diag.F90	3;"	s
 dimensions	mod_dimensions.F90	7;"	a
@@ -76,6 +76,7 @@ drift_macrovars	m_drift_macrovars.F90	3;"	s
 drift_macrovars_kernel	m_drift_macrovars_kernel.F90	4;"	s
 dump_elevation	m_dump_elevation.F90	3;"	s
 dynamic_circulation	m_turbine_smearing_correction.F90	271;"	s
+fail	m_testing.F90	328;"	s
 fequil3	m_fequil3.F90	4;"	s
 fequil3_block_kernel	m_fequil3_block_kernel.F90	5;"	s
 fequil3_kernel	m_fequil3_kernel.F90	5;"	s
@@ -252,6 +253,7 @@ mod_fftw3	mod_fftw3.F90	1;"	m
 mod_shapiro	mod_shapiro.F90	1;"	m
 mod_turbine_def	mod_turbine_def.F90	1;"	m
 mod_turbines	mod_turbines.F90	1;"	m
+mpi_check	m_testing.F90	341;"	s
 mpi_decomp_finalize	m_mpi_decomp_finalize.F90	4;"	s
 mpi_decomp_init	m_mpi_decomp_init.F90	17;"	s
 mpi_halo_buffers	m_mpi_halo_buffers.F90	1;"	a
@@ -322,7 +324,7 @@ tecout	m_tecout.F90	5;"	s
 tecplot	m_tecplot.F90	5;"	a
 tecplot_file	m_tecplot.F90	7;"	t
 tecplot_time_file	m_tecplot.F90	26;"	t
-testing	m_testing.F90	3;"	s
+testing	m_testing.F90	7;"	s
 testvar	m_testvar.F90	3;"	s
 theta_fluxbc_kernel	m_theta_fluxbc_kernel.F90	5;"	s
 timing_now	m_wtime.F90	72;"	f
@@ -340,7 +342,7 @@ turbine_diagnostics_timeseries	m_turbine_diagnostics_timeseries.F90	47;"	s
 turbine_distribute_points	m_turbine_distribute_points.F90	15;"	s
 turbine_forcing	m_turbine_forcing.F90	70;"	s
 turbine_initialize	m_turbine_initialize.F90	22;"	s
-turbine_interpolate_velocity	m_turbine_interpolate_velocity.F90	30;"	s
+turbine_interpolate_velocity	m_turbine_interpolate_velocity.F90	38;"	s
 turbine_local_wind	m_turbine_local_wind.F90	4;"	s
 turbine_local_wind_kernel	m_turbine_local_wind_kernel.F90	4;"	s
 turbine_pitch_below_rated	m_turbine_controller.F90	505;"	s
@@ -358,7 +360,7 @@ turbine_smear_reset	m_turbine_smearing_correction.F90	382;"	s
 turbine_smearing_correction	m_turbine_smearing_correction.F90	1;"	a
 turbine_smearing_correction_gpu	m_turbine_smearing_correction_gpu.F90	4;"	a
 turbine_smearing_forces	m_turbine_smearing_forces.F90	16;"	s
-turbine_trilinear	m_turbine_interpolate_velocity.F90	113;"	f
+turbine_trilinear	m_turbine_interpolate_velocity.F90	116;"	f
 turbine_yaw_controller	m_turbine_yaw_controller.F90	15;"	s
 turbines	mod_turbines.F90	1;"	a
 turbines_bounding_box	m_turbines_bounding_box.F90	3;"	s

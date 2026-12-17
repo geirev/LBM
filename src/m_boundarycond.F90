@@ -19,6 +19,7 @@ subroutine boundarycond(f1,f2,uvel)
 #ifdef MPI
    use mpi
    use m_mpi_decomp_init, only : north, south
+   use m_mpi_halo_exchange_j, only : mpi_halo_exchange_j
 #endif
    use m_wtime
 
@@ -126,6 +127,14 @@ subroutine boundarycond(f1,f2,uvel)
 #endif
       &(f1,uvel,udir,rho0,rho_relax,inv1cs2,inv6cs6,ibgk,j0_is_phys,jN_is_phys)
    endif
+
+#ifdef MPI
+   if (opt_i1 /= 0 .or. opt_k1 /= 0) then
+      call cpufinish(icpu)
+      call mpi_halo_exchange_j(f1,nl)
+      call cpustart(icpu)
+   endif
+#endif
 
    !-----------------------------------------------------------------
    ! 3. Closed face interiors.

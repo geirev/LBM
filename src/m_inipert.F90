@@ -35,7 +35,7 @@ subroutine inipert(rho,u,v,w,uvel,ir)
    real, allocatable :: sendbuf(:), recvbuf(:)
    integer :: ierr, count, idx
 #endif
-   integer :: i,j,k
+   integer :: i,j,k,r
 
    !--------------------------------------------------------------
    ! 1. Compute random perturbations on the global grid (host)
@@ -66,14 +66,16 @@ subroutine inipert(rho,u,v,w,uvel,ir)
    if (mpi_rank == 0) then
       allocate(sendbuf(nx*nyg*nz))
       idx = 0
-      do k = 1, nz
-         do j = 1, nyg
-            do i = 1, nx
-               idx = idx + 1
-               sendbuf(idx) = rho_global(i,j,k)
-            end do
-         end do
-      end do
+      do r = 0, mpi_nprocs-1
+         do k = 1, nz
+            do j = 1, ny
+               do i = 1, nx
+                  idx = idx + 1
+                  sendbuf(idx) = rho_global(i,j+r*ny,k)
+               enddo
+            enddo
+         enddo
+      enddo
    end if
 
    allocate(recvbuf(count))

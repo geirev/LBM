@@ -338,8 +338,15 @@ program LatticeBoltzmann
       udir=udir_time(it)
       call cpufinish(icpu_forcing)
 
-      if (nturbines > 0) &
+      if (nturbines > 0) then
+#ifdef MPI
+         call mpi_halo_exchange_j(rho,1)
+         call mpi_halo_exchange_j(u,1)
+         call mpi_halo_exchange_j(v,1)
+         call mpi_halo_exchange_j(w,1)
+#endif
          call turbine_forcing(external_forcing,turbines,rho,u,v,w,it)
+      endif
 
       if (iablvisc == 2) &
          call buoyancy_forcing(external_forcing,p1)

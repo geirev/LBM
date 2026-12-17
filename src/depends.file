@@ -14,7 +14,7 @@ m_bilin.o: makefile
 m_boundary_closed_i_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
 m_boundary_closed_j_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
 m_boundary_closed_k_kernel.o: makefile mod_D3Q27setup.o mod_dimensions.o
-m_boundarycond.o: m_boundary_closed_i_kernel.o m_boundary_closed_j_kernel.o m_boundary_closed_k_kernel.o m_boundary_corner_closed.o m_boundary_corner_nongeneric.o m_boundary_edges_i_j.o m_boundary_edges_i_k.o m_boundary_edges_j_k.o m_boundary_edges_mixed.o m_boundary_inflow_edges_ij_kernel.o m_boundary_inflow_i_kernel.o m_boundary_inflow_j_kernel.o m_boundary_periodic_i_kernel.o m_boundary_periodic_j_kernel.o m_boundary_periodic_k_kernel.o m_mpi_decomp_init.o m_readinfile.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o
+m_boundarycond.o: m_boundary_closed_i_kernel.o m_boundary_closed_j_kernel.o m_boundary_closed_k_kernel.o m_boundary_corner_closed.o m_boundary_corner_nongeneric.o m_boundary_edges_i_j.o m_boundary_edges_i_k.o m_boundary_edges_j_k.o m_boundary_edges_mixed.o m_boundary_inflow_edges_ij_kernel.o m_boundary_inflow_i_kernel.o m_boundary_inflow_j_kernel.o m_boundary_periodic_i_kernel.o m_boundary_periodic_j_kernel.o m_boundary_periodic_k_kernel.o m_mpi_decomp_init.o m_mpi_halo_exchange_j.o m_readinfile.o m_wtime.o makefile mod_D3Q27setup.o mod_dimensions.o
 m_boundarycond_pottemp.o: m_boundary_periodic_i_kernel.o m_boundary_periodic_j_kernel.o m_boundary_periodic_k_kernel.o m_readinfile.o m_wtime.o makefile mod_dimensions.o
 m_boundarycond_tracer.o: m_boundary_periodic_i_kernel.o m_boundary_periodic_j_kernel.o m_boundary_periodic_k_kernel.o m_readinfile.o m_wtime.o makefile mod_dimensions.o
 m_boundary_corner_closed.o: makefile mod_D3Q27setup.o mod_dimensions.o

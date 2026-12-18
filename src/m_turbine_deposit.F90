@@ -22,16 +22,20 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
    integer :: ii1, ii2, jj1g, jj2g, kk1, kk2
    integer :: jj_local, jj1l, jj2l
    real    :: dx, dy, dz, weight, sumW, invSumW, inv2sigma2
-   real    :: wx(11), wy(11), wz(11), sx, sy, sz
+   real, allocatable :: wx(:), wy(:), wz(:)
+   real    :: sx, sy, sz, sigma2
    real    :: sigma
    real    :: xg, yg, zg
    real    :: Fp(3)
    integer :: krad
 
    sigma   = epsilon / sqrt(2.0)
-   krad    = min(5,int(ceiling(3.0*sigma)))
+   ! Match CUDA: full 3-sigma support, not an 11-cell hard cap.
+   krad    = ceiling(3.0*sigma)
+   sigma2  = sigma*sigma
+   allocate(wx(min(nx,2*krad+1)),wy(min(nyg,2*krad+1)),wz(min(nz,2*krad+1)))
 
-   inv2sigma2 = 1.0/(2.0*sigma*sigma)
+   inv2sigma2 = 1.0/(2.0*sigma2)
 
    do p = 1, np
       xg = points_global(p)%xg
@@ -91,7 +95,10 @@ subroutine turbine_deposit(F_turb, points_global, Fvec_global, np)
 #endif
 
             do ii = ii1, ii2
-               weight = wx(ii-ii1+1)*wy(jj-jj1g+1)*wz(kk-kk1+1)*invSumW
+               weight = wx(ii-ii1+1)*wy(jj-jj1g+1)*wz(kk-kk1+1)
+               ! Match the CUDA kernel's negligible-tail cutoff.
+               if (weight < 1.8048514e-35) weight = 0.0
+               weight = weight*invSumW
 
                F_turb(1,ii,jj_local,kk) = F_turb(1,ii,jj_local,kk) + weight*Fp(1)
                F_turb(2,ii,jj_local,kk) = F_turb(2,ii,jj_local,kk) + weight*Fp(2)

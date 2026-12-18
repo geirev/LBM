@@ -15,9 +15,9 @@ contains
     real,     intent(in)             :: u(0:nx+1,0:ny+1,0:nz+1)         ! x component of fluid velocity
     real,     intent(in)             :: v(0:nx+1,0:ny+1,0:nz+1)         ! y component of fluid velocity
     real,     intent(in)             :: w(0:nx+1,0:ny+1,0:nz+1)         ! z component of fluid velocity
-    real,     intent(in)             :: pottemp(0:nx+1,0:ny+1,0:nz+1)   ! potential temperature
+    real,     intent(in)             :: pottemp(0:,0:,0:)   ! potential temperature
     logical,  intent(in)             :: lblanking(0:nx+1,0:ny+1,0:nz+1) ! blanking
-    real,     intent(in), optional   :: Ti(0:nx+1,0:ny+1,0:nz+1)        ! Turbulent kinetic energy
+    real,     intent(in), optional   :: Ti(0:nx+1,0:ny+1,0:nz+1) ! Resolved turbulence intensity (dimensionless)
 
     ! NetCDF variables
     integer :: ncid, varid_rho, varid_u, varid_v, varid_w, varid_Ti, varid_blank, varid_pottemp
@@ -55,6 +55,12 @@ contains
 
     if (present(Ti)) then
       ierr = nf90_def_var(ncid, "Ti", nf90_real, dimids, varid_Ti)
+      if (ierr /= nf90_noerr) error stop 'netcdfout: cannot define Ti'
+      ierr = nf90_put_att(ncid, varid_Ti, "units", "1")
+      if (ierr /= nf90_noerr) error stop 'netcdfout: cannot set Ti units'
+      ierr = nf90_put_att(ncid, varid_Ti, "long_name", &
+                         "Resolved three-component turbulence intensity")
+      if (ierr /= nf90_noerr) error stop 'netcdfout: cannot set Ti long_name'
     end if
 
     ! End define mode

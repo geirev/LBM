@@ -691,11 +691,16 @@ subroutine readinfile()
 
 
 !===============================================================================
-!  Mach number
+!  Lattice Boltzmann Mach number
 !===============================================================================
 
+   machnr = sqrt(3.0)*abs(uini)
+
    if (report_input) print '(a,f8.3,a)', &
-      'Mach number (u/c)    = ',uini*p2l%vel/330.0,' [ ]'
+      'LBM Mach number      = ',machnr,' [ ]'
+
+   if (report_input) print '(a,f8.3,a)', &
+      'LBM speed of sound   = ',p2l%vel/sqrt(3.0),' [m/s]'
 
 
 !===============================================================================

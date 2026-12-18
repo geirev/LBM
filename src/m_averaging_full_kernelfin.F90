@@ -1,33 +1,30 @@
 module m_averaging_full_kernelfin
+   implicit none
 contains
 #ifdef _CUDA
    attributes(global)&
 #endif
-   subroutine averaging_full_kernelfin(uave, vave, wave, uave2, vave2, wave2, Ti, iave)
+   subroutine averaging_full_kernelfin(uave, vave, wave, uave2, vave2, wave2, Ti, lblanking, invn, umin)
 #ifdef _CUDA
    use cudafor
 #endif
    use mod_dimensions, only : nx,ny,nz
    implicit none
-   integer, value      :: iave
+   real, value :: invn, umin
+   logical, intent(in) :: lblanking(0:nx+1,0:ny+1,0:nz+1)
 
-   real, intent(inout) ::  uave(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(inout) ::  vave(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(inout) ::  wave(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(in) ::  uave(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(in) ::  vave(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(in) ::  wave(0:nx+1,0:ny+1,0:nz+1)
 
-   real, intent(inout) :: uave2(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(inout) :: vave2(0:nx+1,0:ny+1,0:nz+1)
-   real, intent(inout) :: wave2(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(in) :: uave2(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(in) :: vave2(0:nx+1,0:ny+1,0:nz+1)
+   real, intent(in) :: wave2(0:nx+1,0:ny+1,0:nz+1)
 
    real, intent(inout) ::    Ti(0:nx+1,0:ny+1,0:nz+1)
-   real Ti2
+   real :: Ti2, Umean2
 
    integer :: i, j, k
-
-   if (iave == 0) then
-      print *,'iave=0'
-      return
-   endif
 
 #ifdef _CUDA
    i = threadIdx%x + (blockIdx%x - 1) * blockDim%x
@@ -37,25 +34,23 @@ contains
    if (j > ny) return
    if (i > nx) return
 #else
-!$OMP PARALLEL DO PRIVATE(i,j,k,Ti2) SHARED(uave,vave,wave,uave2,vave2,wave2,Ti,iave)
+!$OMP PARALLEL DO PRIVATE(i,j,k,Ti2,Umean2) &
+!$OMP& SHARED(uave,vave,wave,uave2,vave2,wave2,Ti,lblanking,invn,umin)
    do k=1,nz
    do j=1,ny
    do i=1,nx
 #endif
-      uave(i,j,k)=uave(i,j,k)/real(iave)
-      vave(i,j,k)=vave(i,j,k)/real(iave)
-      wave(i,j,k)=wave(i,j,k)/real(iave)
+      ! Means are already normalised; M2/N gives the population variance.
+      ! Ti is dimensionless: RMS of the resolved three-component fluctuations
+      ! divided by the local time-mean horizontal wind speed.
+      Ti2=(max(uave2(i,j,k),0.0)+max(vave2(i,j,k),0.0)+ &
+           max(wave2(i,j,k),0.0))*(invn/3.0)
+      Umean2=uave(i,j,k)**2+vave(i,j,k)**2
 
-      uave2(i,j,k)=uave2(i,j,k)/real(iave)
-      vave2(i,j,k)=vave2(i,j,k)/real(iave)
-      wave2(i,j,k)=wave2(i,j,k)/real(iave)
-
-      Ti2 = ( &
-          max(uave2(i,j,k) - uave(i,j,k)**2, 0.0) + &
-          max(vave2(i,j,k) - vave(i,j,k)**2, 0.0) + &
-          max(wave2(i,j,k) - wave(i,j,k)**2, 0.0) ) / 3.0
-
-         Ti(i,j,k) = sqrt(max(Ti2, 0.0))
+      Ti(i,j,k)=0.0
+      if (.not.lblanking(i,j,k) .and. Umean2 > umin**2) then
+         Ti(i,j,k)=sqrt(Ti2/Umean2)
+      endif
 
 #ifndef _CUDA
     enddo

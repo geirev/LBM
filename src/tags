@@ -16,9 +16,9 @@ atmospheric_grid_allocate	m_atmospheric_grid.F90	42;"	s
 atmospheric_grid_t	m_atmospheric_grid.F90	19;"	t
 atmospheric_interp	m_atmospheric_grid.F90	82;"	s
 atmospheric_lbm_boundaries	m_atmospheric_grid.F90	313;"	s
-averaging_full	m_averaging_full.F90	14;"	s
-averaging_full_kernel	m_averaging_full_kernel.F90	4;"	s
-averaging_full_kernelfin	m_averaging_full_kernelfin.F90	4;"	s
+averaging_full	m_averaging_full.F90	16;"	s
+averaging_full_kernel	m_averaging_full_kernel.F90	5;"	s
+averaging_full_kernelfin	m_averaging_full_kernelfin.F90	5;"	s
 bilin	m_bilin.F90	3;"	s
 bilin_gpu	m_bilin_gpu.F90	3;"	s
 boundary_closed_i_kernel	m_boundary_closed_i_kernel.F90	4;"	s
@@ -88,7 +88,7 @@ fftw3	mod_fftw3.F90	1;"	a
 fillghosts	m_fillghosts.F90	4;"	s
 find_interval	m_atmospheric_grid.F90	214;"	s
 findunit	m_tecplot.F90	39;"	f
-finish_input	m_readinfile.F90	736;"	s
+finish_input	m_readinfile.F90	741;"	s
 forcings_apply	m_forcings_apply.F90	3;"	s
 forcings_apply_kernel	m_forcings_apply_kernel.F90	4;"	s
 geometry	m_turbine_smearing_correction_gpu.F90	113;"	s

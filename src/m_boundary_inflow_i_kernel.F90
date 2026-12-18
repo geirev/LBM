@@ -206,7 +206,8 @@ subroutine boundary_inflow_i_kernel(f,uvel,udir,rho0,rho_relax, &
 !$OMP&         feq_int,feq_out,dfeq,                               &
 !$OMP&         ub,vb,wb,beta)                                      &
 !$OMP& SHARED(f,uvel,udir,rho0,rho_relax,                          &
-!$OMP&        inv1cs2,inv2cs4,inv6cs6,ibgk)
+!$OMP&        inv1cs2,inv2cs4,inv6cs6,ibgk,                        &
+!$OMP&        bounce,cxs,cys,czs)
 
    do k = 1,nz
    do j = 1,ny

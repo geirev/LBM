@@ -20,10 +20,10 @@ subroutine tecout(filetype,filename,it,variables_string,num_of_variables,lblanki
    real,     intent(in)             :: u(0:nx+1,0:ny+1,0:nz+1)         ! x component of fluid velocity
    real,     intent(in)             :: v(0:nx+1,0:ny+1,0:nz+1)         ! y component of fluid velocity
    real,     intent(in)             :: w(0:nx+1,0:ny+1,0:nz+1)         ! z component of fluid velocity
-   real,     intent(in)             :: tracer(ntracer,0:nx+1,0:ny+1,0:nz+1)                 ! tracer variables
-   real,     intent(in)             :: pottemp(0:nx+1,0:ny+1,0:nz+1)                ! potential temperature
+   real,     intent(in)             :: tracer(:,0:,0:,0:)                 ! tracer variables
+   real,     intent(in)             :: pottemp(0:,0:,0:)                ! potential temperature
    logical,  intent(in)             :: lblanking(0:nx+1,0:ny+1,0:nz+1) ! blanking
-   real,     intent(in), optional   :: Ti(0:nx+1,0:ny+1,0:nz+1)        ! Turbulent kinetic enery
+   real,     intent(in), optional   :: Ti(0:nx+1,0:ny+1,0:nz+1) ! Resolved turbulence intensity (dimensionless)
 
 
    ! define a tecplot object
@@ -89,6 +89,7 @@ subroutine tecout(filetype,filename,it,variables_string,num_of_variables,lblanki
    ! set coordinate
 
 ! static grid data
+   dd=0
    if ((filetype == 0) .or. (filetype == 1)) then
       do k = 1, nz
          do j = 1, nyy
@@ -104,6 +105,7 @@ subroutine tecout(filetype,filename,it,variables_string,num_of_variables,lblanki
       end do
 
       your_datas(:,:,:,4) = blanking(:,:,:)
+      dd=4
    endif
 
 ! solution data
@@ -126,6 +128,7 @@ subroutine tecout(filetype,filename,it,variables_string,num_of_variables,lblanki
       endif
    endif
 
+   if (dd /= num_of_variables) error stop 'tecout: variable count mismatch'
    call plt_file%write_zone_data(type_list, shared_list, your_datas)
 
    ! before exit, you must call complete subroutine

@@ -196,7 +196,7 @@ subroutine boundary_inflow_j_kernel(f,uvel,udir,rho0,rho_relax, &
 
 #else
 
-!$OMP PARALLEL DO COLLAPSE(2) DEFAULT(NONE)                         &
+!$OMP PARALLEL DO COLLAPSE(2) DEFAULT(NONE)                        &
 !$OMP& PRIVATE(i,k,l,m,uxdir,uydir,uu,ux,uy,                       &
 !$OMP&         rholocal0,rholocalN,rholoc0,rholocN,                &
 !$OMP&         momx0,momy0,momz0,momxN,momyN,momzN,                &
@@ -206,8 +206,9 @@ subroutine boundary_inflow_j_kernel(f,uvel,udir,rho0,rho_relax, &
 !$OMP&         feq_int,feq_out,dfeq,                               &
 !$OMP&         ub,vb,wb,beta)                                      &
 !$OMP& SHARED(f,uvel,udir,rho0,rho_relax,                          &
-!$OMP&        inv1cs2,inv2cs4,inv6cs6,ibgk,                       &
-!$OMP&        j0_is_phys,jN_is_phys)
+!$OMP&        inv1cs2,inv2cs4,inv6cs6,ibgk,                        &
+!$OMP&        j0_is_phys,jN_is_phys,                               &
+!$OMP&        bounce,cxs,cys,czs)
 
    do k = 1,nz
    do i = 1,nx

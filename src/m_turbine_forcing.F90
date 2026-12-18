@@ -216,9 +216,9 @@ subroutine turbine_forcing(external_forcing, turbines_in, rho, u, v, w, itimeste
 
 ! Turbine aerodynamic diagnostics
    call cpustart(icpu_diag,sync=.false.)
-  if (mod(itimestep,100*ncontrol) == 0) then
-      call turbine_diagnostics(turbines_in, points_global, Fvec_global, np)
-  endif
+!  if (ltesting .and. mod(itimestep,100*ncontrol) == 0) then
+!      call turbine_diagnostics(turbines_in, points_global, Fvec_global, np)
+!  endif
 
 !  if (mod(itimestep,1) == 0) then
      if (itimestep==1) newfile=.true.

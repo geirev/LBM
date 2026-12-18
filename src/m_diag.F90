@@ -21,7 +21,7 @@ subroutine diag(filetype,it,rho,u,v,w,pottemp,tracer,lblanking,Ti)
    real,    intent(inout) :: pottemp(0:nx+1,0:ny+1,0:nz+1)
    real,    intent(inout) :: tracer(ntracer,0:nx+1,0:ny+1,0:nz+1)
    logical, intent(in)   :: lblanking(0:nx+1,0:ny+1,0:nz+1)
-   real,    optional, intent(in) :: Ti(0:nx+1,0:ny+1,0:nz+1)
+   real,    optional, intent(inout) :: Ti(0:nx+1,0:ny+1,0:nz+1)
 #ifdef _CUDA
    attributes(device) :: rho, u, v, w, tracer, lblanking, Ti, pottemp
 #endif
@@ -58,6 +58,7 @@ subroutine diag(filetype,it,rho,u,v,w,pottemp,tracer,lblanking,Ti)
       call mpi_halo_exchange_j(w,1)
       if (iablvisc == 2) call mpi_halo_exchange_j(pottemp,1)
       if (ntracer > 0)   call mpi_halo_exchange_j(tracer,ntracer)
+      if (present(Ti))   call mpi_halo_exchange_j(Ti,1)
    endif
 #endif
    call cpustart(icpu)
@@ -91,18 +92,18 @@ subroutine diag(filetype,it,rho,u,v,w,pottemp,tracer,lblanking,Ti)
          num_of_vars=num_of_vars+1
       endif
 
-      if (present(Ti)) then
-         cit         = 'AVERAGE'
-         variables=trim(variables)//',Ti'
-         num_of_vars=num_of_vars+1
-      endif
-
       if (ntracer > 0) then
          do l=1,ntracer
             write(ctag2,'(i2.2)')l
             variables=trim(variables)//',tracer_'//ctag2
             num_of_vars=num_of_vars+1
          enddo
+      endif
+
+      if (present(Ti)) then
+         cit         = 'AVERAGE'
+         variables=trim(variables)//',Ti'
+         num_of_vars=num_of_vars+1
       endif
    endif
 
@@ -208,8 +209,16 @@ subroutine diag(filetype,it,rho,u,v,w,pottemp,tracer,lblanking,Ti)
    if (present(Ti)) then
       allocate(Ti_h(0:nx+1,0:ny+1,0:nz+1))
       Ti_h=0.0
-      Ti_h(1:nx,1:ny,1:nz)     = Ti(1:nx,1:ny,1:nz)
-      Ti_h(1:nx,ny+1,1:nz)     = Ti_h(1:nx,ny,1:nz)
+      if (upper_halo) then
+         Ti_h(1:nx,1:ny+1,1:nz) = Ti(1:nx,1:ny+1,1:nz)
+      else
+         Ti_h(1:nx,1:ny,1:nz) = Ti(1:nx,1:ny,1:nz)
+         if (jbnd == 0) then
+            Ti_h(1:nx,ny+1,1:nz) = Ti_h(1:nx,1,1:nz)
+         else
+            Ti_h(1:nx,ny+1,1:nz) = Ti_h(1:nx,ny,1:nz)
+         endif
+      endif
    else
       allocate(Ti_h(1,1,1))
    end if

@@ -198,7 +198,8 @@ subroutine boundary_inflow_edges_ij_kernel( &
 !$OMP&         win00,win0N,winN0,winNN,                             &
 !$OMP&         fbase,fedge,rholocal,rhocorner,dfeq)                 &
 !$OMP& SHARED(f,uvel,udir,rho0,rho_relax,                           &
-!$OMP&        inv1cs2,inv6cs6,ibgk,j0_is_phys,jN_is_phys)
+!$OMP&        inv1cs2,inv6cs6,ibgk,j0_is_phys,jN_is_phys,           &
+!$OMP&        bounce,cxs,cys)
 
    do k = 1,nz
    do l = 1,nl

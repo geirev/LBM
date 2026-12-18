@@ -285,7 +285,7 @@ point_t	mod_turbines.F90	46;"	t
 postcoll	m_postcoll.F90	3;"	s
 postcoll_kernel	m_postcoll_kernel.F90	5;"	s
 predicted_measurements	m_predicted_measurements.F90	8;"	s
-printdefines	m_printdefines.F90	3;"	s
+printdefines	m_printdefines.F90	4;"	s
 pseudo2D	m_pseudo2D.F90	99;"	s
 pseudo2D_finalize	m_pseudo2D.F90	68;"	s
 pseudo2D_prepare	m_pseudo2D.F90	75;"	s

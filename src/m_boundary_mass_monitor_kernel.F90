@@ -168,7 +168,7 @@ subroutine boundary_mass_monitor_kernel(rho,u,v,diag, &
 
 !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE)                         &
 !$OMP& PRIVATE(i,j,k,rr,flux)                                       &
-!$OMP& SHARED(rho,u,v,diag,j0_is_phys,jN_is_phys,nx,ny,nz)
+!$OMP& SHARED(rho,u,v,diag,j0_is_phys,jN_is_phys)
 
    do k = 1,nz
    do j = 1,ny

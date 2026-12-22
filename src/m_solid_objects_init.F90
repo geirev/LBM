@@ -3,7 +3,10 @@ contains
 
 subroutine solid_objects_init(blanking_local, lsolids, experiment, ir)
 
+   use, intrinsic :: iso_fortran_env, only : real64
    use mod_dimensions, only : nx, ny, nyg, nz
+   use m_readinfile, only : p2l
+   use m_city_stl, only : city_stl, stl_case_filename
    use m_cylinder
    use m_city
    use m_city2
@@ -31,6 +34,9 @@ subroutine solid_objects_init(blanking_local, lsolids, experiment, ir)
 
    integer :: i,j,k
    integer(8) :: chunk8
+   integer :: ierr_stl
+   character(len=512) :: stl_message
+   character(len=:), allocatable :: stl_filename
 
 #ifdef MPI
    logical, allocatable :: tilebuf(:)
@@ -54,6 +60,7 @@ subroutine solid_objects_init(blanking_local, lsolids, experiment, ir)
 ! this is approximately 82.8 million points.
 !-----------------------------------------------------------------------
    chunk8 = int(nx,8)*int(ny,8)*int(nz,8)
+   stl_filename = stl_case_filename(experiment)
 
 
 #ifdef MPI
@@ -163,7 +170,15 @@ subroutine solid_objects_init(blanking_local, lsolids, experiment, ir)
       call MPI_Abort(MPI_COMM_WORLD,1,ierr)
 
    case default
-      lsolids = .false.
+      ! Any .stl experiment (including the legacy city_stl alias).
+      lsolids = len(stl_filename) > 0
+      if (lsolids .and. mpi_rank == 0) then
+         call city_stl(blanking_global,stl_filename,real(p2l%length,real64),ierr_stl,stl_message)
+         if (ierr_stl /= 0) then
+            write(*,'(a)') 'ERROR solid_objects_init: '//trim(stl_message)
+            call MPI_Abort(MPI_COMM_WORLD,1,ierr)
+         endif
+      endif
 
    end select
 
@@ -389,7 +404,15 @@ subroutine solid_objects_init(blanking_local, lsolids, experiment, ir)
       error stop 'needs fix airfoil routine for gpu'
 
    case default
-      lsolids = .false.
+      ! Any .stl experiment (including the legacy city_stl alias).
+      lsolids = len(stl_filename) > 0
+      if (lsolids) then
+         call city_stl(blanking_global,stl_filename,real(p2l%length,real64),ierr_stl,stl_message)
+         if (ierr_stl /= 0) then
+            write(*,'(a)') 'ERROR solid_objects_init: '//trim(stl_message)
+            error stop 'STL city initialization failed'
+         endif
+      endif
 
    end select
 

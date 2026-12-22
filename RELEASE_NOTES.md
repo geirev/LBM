@@ -1,56 +1,81 @@
 # Release notes
 
+### December 2026 — STL-based urban geometry
+
+Added support for importing urban geometry from binary and ASCII STL files, enabling simulations of realistic city
+environments without hard-coded building configurations. The implementation includes automatic coordinate
+translation, independently configurable buffer zones in all three spatial directions, grid-dimension validation,
+and a `stl_info` utility for inspecting STL files and configuring the computational domain. The discretized
+elevation is cached in `elevation.uf` to accelerate subsequent model initializations, with automatic regeneration
+when the STL geometry, grid dimensions, grid spacing or buffer configuration changes.
+
+### December 2026 — Improved restart I/O and reduced host memory usage
+
+The restart routines have been updated to use unformatted stream I/O for the distribution functions, avoiding the
+limitations associated with large sequential Fortran records. GPU–host transfers are performed one horizontal
+plane at a time, substantially reducing temporary host memory requirements. Additional header and file-size
+validation improves restart robustness, while the reader retains support for compatible legacy restart files.
+
 ## December 2026 — MPI correctness, regression testing, and diagnostics
 
 ### MPI correctness and communication
 
-Corrected the distribution of initial perturbations, turbine velocity interpolation across tile boundaries, and the population halo exchanges required by the wall
-boundary conditions. Communication has been reduced by combining the macroscopic halo exchanges used for turbine interpolation and restricting the additional
-wall-related exchanges to the required populations where applicable. The general halo exchange is retained for other boundary configurations. Performance gains on
-separate GPUs remain to be established.
+Corrected the distribution of initial perturbations, turbine velocity interpolation across tile boundaries, and
+the population halo exchanges required by the wall boundary conditions. Communication has been reduced by
+combining the macroscopic halo exchanges used for turbine interpolation and restricting the additional
+wall-related exchanges to the required populations where applicable. The general halo exchange is retained for
+other boundary configurations. Performance gains on separate GPUs remain to be established.
 
 ### Regression testing
 
-Regression testing now supports a global reference file independent of the MPI domain decomposition, allowing serial and MPI simulations to be compared against the
-same reference. Diagnostics include the global mean and maximum absolute errors, the global coordinates of the maximum error, and the mean and maximum errors for each
-global lateral plane in `testing_misfit.dat`. Tests with one and two tiles show agreement at approximately single-precision roundoff, with mean absolute errors of
-order 1e-8 and maximum errors below 1e-6.
+Regression testing now supports a global reference file independent of the MPI domain decomposition, allowing
+serial and MPI simulations to be compared against the same reference. Diagnostics include the global mean and
+maximum absolute errors, the global coordinates of the maximum error, and the mean and maximum errors for each
+global lateral plane in `testing_misfit.dat`. Tests with one and two tiles show agreement at approximately
+single-precision roundoff, with mean absolute errors of order 1e-8 and maximum errors below 1e-6.
 
 ### Timing diagnostics
 
-Reorganised the timing framework to provide more comprehensive routine-level measurements, with separate elapsed times for initialisation, time stepping and
-finalisation. MPI runs report rank-0, mean and maximum timings across ranks. Overlapping turbulence-generation subtimers are reported separately to avoid double
-counting, and unaccounted time-stepping time is reported explicitly.
+Reorganised the timing framework to provide more comprehensive routine-level measurements, with separate elapsed
+times for initialisation, time stepping and finalisation. MPI runs report rank-0, mean and maximum timings across
+ranks. Overlapping turbulence-generation subtimers are reported separately to avoid double counting, and
+unaccounted time-stepping time is reported explicitly.
 
 ### Scalar advection
 
-Introduced specialised predictor and corrector kernels for single-scalar advection, while retaining generic kernels for multiple tracers. This reduces register usage
-and provides a modest performance improvement in the short regression tests.
+Introduced specialised predictor and corrector kernels for single-scalar advection, while retaining generic
+kernels for multiple tracers. This reduces register usage and provides a modest performance improvement in the
+short regression tests.
 
 ### Time averaging and turbulence intensity
 
-The time-averaging routines now use Welford's online algorithm to compute velocity means and variances, improving numerical accuracy during long single-precision LES
-simulations without increasing GPU memory requirements. Averaging counters are reset after finalisation.
+The time-averaging routines now use Welford's online algorithm to compute velocity means and variances, improving
+numerical accuracy during long single-precision LES simulations without increasing GPU memory requirements.
+Averaging counters are reset after finalisation.
 
-The diagnostic variable `Ti` now represents dimensionless, resolved three-component turbulence intensity: the root mean square of the three velocity fluctuations
-divided by the local time-averaged horizontal wind speed. For example, `Ti=0.10` corresponds to 10%. Existing postprocessing should no longer divide `Ti` by the mean
-velocity. Values are set to zero in solid cells and where the mean horizontal speed is at or below 0.1 m/s; such points should be masked when interpreting turbulence
-intensity.
+The diagnostic variable `Ti` now represents dimensionless, resolved three-component turbulence intensity: the root
+mean square of the three velocity fluctuations divided by the local time-averaged horizontal wind speed. For
+example, `Ti=0.10` corresponds to 10%. Existing postprocessing should no longer divide `Ti` by the mean velocity.
+Values are set to zero in solid cells and where the mean horizontal speed is at or below 0.1 m/s; such points
+should be masked when interpreting turbulence intensity.
 
 ### Diagnostic output corrections
 
-Corrected turbulence-intensity halos across MPI tiles, Tecplot variable ordering and column indexing, and NetCDF metadata for `Ti`. The velocity statistics are time
-averaged, while density, potential temperature and tracer concentrations in the averaged output remain instantaneous. The latest averaging changes have passed
-numerical and source-level checks; CUDA compilation and MPI execution validation remain to be completed.
+Corrected turbulence-intensity halos across MPI tiles, Tecplot variable ordering and column indexing, and NetCDF
+metadata for `Ti`. The velocity statistics are time averaged, while density, potential temperature and tracer
+concentrations in the averaged output remain instantaneous. The latest averaging changes have passed numerical and
+source-level checks; CUDA compilation and MPI execution validation remain to be completed.
 
 ## December 2026 — GPU kernel and inflow turbulence performance improvements
 
-The CUDA Fortran LBM kernels have been substantially optimised through compact second- and third-order Hermite representations, reuse of second-order moments in the
-Vreman SGS model, fused collision and regularisation, analytical exact-difference forcing integrated into the collision kernel, and warp-based streaming and
-macroscopic moment calculations. Diagnostic halo management has also been consolidated in the diagnostic routine.
+The CUDA Fortran LBM kernels have been substantially optimised through compact second- and third-order Hermite
+representations, reuse of second-order moments in the Vreman SGS model, fused collision and regularisation,
+analytical exact-difference forcing integrated into the collision kernel, and warp-based streaming and macroscopic
+moment calculations. Diagnostic halo management has also been consolidated in the diagnostic routine.
 
-The CPU-based inflow turbulence generator has also been optimised using precomputed spectral amplitudes, persistent FFTW plans, and OpenMP parallel sections for the
-three velocity components. Optional reproducible random-phase generation supports regression testing.
+The CPU-based inflow turbulence generator has also been optimised using precomputed spectral amplitudes,
+persistent FFTW plans, and OpenMP parallel sections for the three velocity components. Optional reproducible
+random-phase generation supports regression testing.
 
 ### Build and runtime configuration
 
@@ -60,32 +85,42 @@ three velocity components. Optional reproducible random-phase generation support
   without OpenMP. The default GPU architecture remains `ccnative`. Plain `make` or `make help` displays the available cases and options; specify `CASE` to build. Clean
   before switching build configurations.
 
-- OpenMP is now enabled by default (`MP=1`) for CPU and CUDA builds. Use `MP=0` for a build without OpenMP and clean before switching settings.
-- The inflow turbulence generator explicitly requests three OpenMP threads, one for each velocity component, and disables dynamic team-size adjustment. External OpenMP
-  environment variables are not required for this region. Thread affinity and placement remain under runtime or scheduler control.
-- For OpenMPI GPU runs, use `mpirun -np 2 --map-by slot:PE=3 --bind-to core --report-bindings boltzmann` (adjust the rank count to `ntiles`). MPI binding is set by the
-  launcher, not by the internal OpenMP configuration. An optional `lbmmpi` shell function is documented in [README.md](README.md).
-- For GPU jobs submitted through Slurm, reserve three CPU slots per task by adding the following directive to the job script:
+- OpenMP is now enabled by default (`MP=1`) for CPU and CUDA builds. Use `MP=0` for a build without OpenMP and
+  clean before switching settings.
+- The inflow turbulence generator explicitly requests three OpenMP threads, one for each velocity component, and
+  disables dynamic team-size adjustment. External OpenMP environment variables are not required for this region.
+  Thread affinity and placement remain under runtime or scheduler control.
+- For OpenMPI GPU runs, use `mpirun -np 2 --map-by slot:PE=3 --bind-to core --report-bindings boltzmann` (adjust
+  the rank count to `ntiles`). MPI binding is set by the launcher, not by the internal OpenMP configuration. An
+  optional `lbmmpi` shell function is documented in [README.md](README.md).
+- For GPU jobs submitted through Slurm, reserve three CPU slots per task by adding the following directive to the
+  job script:
 
   ```bash
   #SBATCH --cpus-per-task=3
   ```
 
-  For MPI runs, retain one rank per configured tile and use `srun --cpu-bind=cores boltzmann` where supported by the site and ensure CPU binding allows the requested
-  team to execute. See [README.md](README.md) for compilation and runtime instructions.
-- The `reproducible_turbulence` input flag defaults to `F` and is automatically enabled for regression tests (`ltesting=T`). It uses reproducible random-phase
-  generation while retaining parallel component calculations.
-- A one-thread-per-cell fused streaming alternative was tested but was slower than the retained warp-based kernel (10.05 versus 6.21 s in the short regression test).
-  The population-first array layout is retained.
+  For MPI runs, retain one rank per configured tile and use `srun --cpu-bind=cores boltzmann` where supported by
+  the site and ensure CPU binding allows the requested team to execute. See [README.md](README.md) for compilation
+  and runtime instructions.
+- The `reproducible_turbulence` input flag defaults to `F` and is automatically enabled for regression tests
+  (`ltesting=T`). It uses reproducible random-phase generation while retaining parallel component calculations.
+- A one-thread-per-cell fused streaming alternative was tested but was slower than the retained warp-based kernel
+  (10.05 versus 6.21 s in the short regression test).  The population-first array layout is retained.
 
-A subsequent short regression run in a clean terminal, without explicit OpenMP environment settings, measured 0.86555 s for turbulence generation, compared with
-0.86808 s with explicit settings. The mean and maximum absolute errors against the reference were 1.1156e-8 and 7.6741e-7, respectively. These results support the
-default runtime configuration on the laptop; the actual team size should be checked in the startup diagnostic. This is a separate test from the long benchmark below,
-and does not establish MPI performance on the cluster.
+A subsequent short regression run in a clean terminal, without explicit OpenMP environment settings, measured
+0.86555 s for turbulence generation, compared with 0.86808 s with explicit settings. The mean and maximum absolute
+errors against the reference were 1.1156e-8 and 7.6741e-7, respectively. These results support the default runtime
+configuration on the laptop; the actual team size should be checked in the startup diagnostic. This is a separate
+test from the long benchmark below, and does not establish MPI performance on the cluster.
 
 ### Performance benchmarks
 
-Eight Git commits were benchmarked on the RTX 5090 Laptop GPU using the same ALM simulation configuration and GPU performance setting. Historical commits were instrumented with timer 19 where necessary, without changing the numerical algorithms. All commits used `CUDA=1 CASE=7`; the final commit additionally used `MP=1` with three OpenMP threads. All timings below are measured in seconds, without GPU-power or turbine-cost normalisation. The new measurements supersede the previous estimated timing corrections.
+Eight Git commits were benchmarked on the RTX 5090 Laptop GPU using the same ALM simulation configuration and GPU
+performance setting. Historical commits were instrumented with timer 19 where necessary, without changing the
+numerical algorithms. All commits used `CUDA=1 CASE=7`; the final commit additionally used `MP=1` with three
+OpenMP threads. All timings below are measured in seconds, without GPU-power or turbine-cost normalisation. The
+new measurements supersede the previous estimated timing corrections.
 
 | Commit | Optimisation | Postcoll | Forcing | Drift + macrovars | Turbulence | Total | Speedup |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -98,7 +133,8 @@ Eight Git commits were benchmarked on the RTX 5090 Laptop GPU using the same ALM
 | `bf73eb5` | Updated diagnostic halos | 149.14 | — | 131.53 | 65.23 | 396.27 | 1.73x |
 | `514f941` | Optimised turbulence generator | 146.08 | — | 130.81 | 10.94 | 337.50 | 2.03x |
 
-A dash indicates forcing is included in the postcollision kernel. Total is the accumulated main-routine timing, including initialisation and turbulence generation.
+A dash indicates forcing is included in the postcollision kernel. Total is the accumulated main-routine timing,
+including initialisation and turbulence generation.
 
 ### Independent wall-clock measurements
 

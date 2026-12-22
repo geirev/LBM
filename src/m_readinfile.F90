@@ -60,7 +60,7 @@ module m_readinfile
    real     kinevisc           ! Kinematic viscosity
    real     machnr             ! Mach number
 
-   character(len=20) experiment   ! Experiment name
+   character(len=256) experiment  ! Experiment name or STL filename
 
    type physconv
       real rho
@@ -142,7 +142,10 @@ contains
 subroutine readinfile()
 
    use m_mkinfile
+   use, intrinsic :: iso_fortran_env, only : real64
    use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
+   use mod_dimensions, only : ntiles
+   use m_city_stl, only : preflight_stl_case
 #ifdef MPI
    use mpi
    use m_mpi_decomp_init, only : mpi_rank
@@ -152,7 +155,7 @@ subroutine readinfile()
 
    character(len=1) :: ver
    real :: epsilon_m
-   character(len=160) :: input_error
+   character(len=512) :: input_error
    logical          :: ex, report_input, input_open
    integer          :: input_status, all_status
    integer          :: copy_status, command_status
@@ -614,6 +617,24 @@ subroutine readinfile()
       endif
       call finish_input(.true.)
    endif
+
+
+!===============================================================================
+!  STL experiment setup, before any LBM grid arrays are allocated.
+!  Only rank 0 reads the geometry and creates a missing configuration.
+!  All ranks make the same continue/stop decision.
+!===============================================================================
+
+   input_status = 0
+   if (report_input) then
+      call preflight_stl_case(trim(experiment),real(p2l%length,real64), &
+                             nx,nyg,nz,ntiles,input_status,input_error)
+      if (input_status /= 0) print '(a)',trim(input_error)
+   endif
+#ifdef MPI
+   call MPI_Bcast(input_status,1,MPI_INTEGER,0,MPI_COMM_WORLD,mpi_ierr)
+#endif
+   if (input_status /= 0) call finish_input(input_status == 2)
 
 
 !===============================================================================

@@ -27,8 +27,17 @@ The model also allows including buoyancy forcing by advecting potential temperat
 
 The forcing function for the inflow turbulence, the turbines, and the buoyancy forcing is the one of Kupershtokh (2009).
 
+# A Dudgeon windfarm simulation
+The Dudgeon windfarm with 67 6 MW turbines of 154 meters rotor diameter simulated at 5 m resolution and using 500
+million grid cells.
 <p align="center">
 <img src="plots/windfarm2.png" width="1200">
+</p>
+
+# A Paris simulation
+An urban city simulation of Paris at 4 meters resolution using 50 million grid cells.
+<p align="center">
+<img src="plots/paris.png" width="1200">
 </p>
 
 ## Quick start instructions
@@ -38,6 +47,9 @@ See [QUICKSTART.md](QUICKSTART.md) for a short instruction to compiling and runn
 ## Release notes
 
 See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the latest changes and release history.
+
+## Reading STL files
+See [README_STL.md](README_STL.md) for how to run the model with STL files for building layouts.
 
 ## License
 

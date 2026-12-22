@@ -56,7 +56,7 @@ subroutine dump_elevation(lblanking)
 
    fname=trim(directory)//'tec_elevation'//trim(ctile)
    print *,'Elevation: ',trim(fname)
-   call tecfld(trim(fname),'elevation',nx,ny,1,elevation,ir,np)
+   call tecfld(trim(fname),'k',nx,ny,1,elevation,ir,np)
 
 #ifndef MPI
    if (lmeasurements) then

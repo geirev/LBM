@@ -71,7 +71,7 @@ module mod_dimensions
    integer, parameter :: ntracer=0
 #elif CASE == 16
    ! Barcelona, dx=4 m
-   integer, parameter :: nx=226, ny=218, ntiles=1, nz=33
+   integer, parameter :: nx=327, ny=319, ntiles=1, nz=65
    integer, parameter :: ntracer=0
 #elif CASE == 17
    ! Barcelona, dx=2 m
@@ -84,6 +84,10 @@ module mod_dimensions
 #elif CASE == 19
    ! Dudgeon, dx=10 m: 1577 x 400 x 40
    integer, parameter :: nx=1577, ny=400, ntiles=1, nz=40
+   integer, parameter :: ntracer=0
+#elif CASE == 20
+   ! Paris, dx=4 m: 907 x 812 x 76
+   integer, parameter :: nx=907, ny=812, ntiles=1, nz=76
    integer, parameter :: ntracer=0
 #else
 #error "Unknown CASE: choose an integer from 1 through 17"

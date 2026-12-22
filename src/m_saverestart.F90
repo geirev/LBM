@@ -64,6 +64,7 @@ end subroutine allocerror
 
 subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
 
+   use, intrinsic :: iso_fortran_env, only : int32
    use m_inflow_turbulence_init, only : nturb_perim, iturb_pos
    use mod_dimensions
    use mod_turbines,   only : turbines
@@ -96,7 +97,7 @@ subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
    attributes(device) :: tracer
    attributes(device) :: pottemp
 
-   real, allocatable :: f_h(:,:,:,:)
+   real, allocatable :: f_h(:,:,:)
    real, allocatable :: uu_h(:,:,:)
    real, allocatable :: vv_h(:,:,:)
    real, allocatable :: ww_h(:,:,:)
@@ -105,11 +106,14 @@ subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
 #endif
 
    integer, parameter :: turbulence_format = -20261202
+   integer(int32), parameter :: restart_format = -20261222_int32
+   integer(int32) :: restart_header(9)
    integer :: turbulence_header(9)
    integer :: iunit
    integer :: ir
    integer :: ios
    integer :: istat
+   integer :: k
 
    character(len=6)   :: cit
    character(len=4)   :: ctile
@@ -402,10 +406,14 @@ subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
 
 
 !=======================================================================
-! Main LBM restart
+! Main LBM restart: native-endian unformatted STREAM (no record markers).
 !
-! record 1 : nx, ny, nz, nl
-! record 2 : f
+! Header: nine INT32 values:
+!   format, nx, ny, nz, nl, nyg, iteration, rank, REAL storage bits
+! Data: f(:,:,:,k), k=0,...,nz+1, including all ghost layers.
+!
+! On CUDA builds transfer one contiguous horizontal plane at a time.
+! Auxiliary restart files retain their existing sequential formats.
 !=======================================================================
 
    prefix = 'restart'
@@ -415,45 +423,44 @@ subroutine saverestart(it,f,uu,vv,ww,pottemp,tracer)
 
    print '(3a)', 'writing: ', trim(fname)
 
-   open(newunit=iunit, file=trim(fname), form='unformatted', &
+   open(newunit=iunit, file=trim(fname), form='unformatted', access='stream', &
         status='replace', action='write', &
         iostat=ios, iomsg=iomsg)
 
    if (ios /= 0) &
       call ioserror(ios,ir,'opening restart file',fname,iomsg)
 
-   write(iunit,iostat=ios,iomsg=iomsg) nx,ny,nz,nl
+   restart_header(1) = restart_format
+   restart_header(2:9) = int([nx,ny,nz,nl,nyg,it,ir,storage_size(0.0)],int32)
+
+   write(iunit,iostat=ios,iomsg=iomsg) restart_header
 
    if (ios /= 0) &
-      call ioserror(ios,ir,'writing restart header', &
+      call ioserror(ios,ir,'writing stream restart header', &
                     fname,iomsg,iunit)
 
 #ifdef _CUDA
-
-   allocate(f_h(nl,0:nx+1,0:ny+1,0:nz+1), &
-            stat=istat,errmsg=errmsg)
+   allocate(f_h(nl,0:nx+1,0:ny+1),stat=istat,errmsg=errmsg)
 
    if (istat /= 0) &
-      call allocerror(istat,ir,'allocating f_h',errmsg)
+      call allocerror(istat,ir,'allocating distribution plane f_h',errmsg)
+#endif
 
-   f_h = f
-
-   write(iunit,iostat=ios,iomsg=iomsg) f_h
-
-   if (ios /= 0) &
-      call ioserror(ios,ir,'writing distribution functions', &
-                    fname,iomsg,iunit)
-
-   deallocate(f_h)
-
+   do k=0,nz+1
+#ifdef _CUDA
+      f_h = f(:,:,:,k)
+      write(iunit,iostat=ios,iomsg=iomsg) f_h
 #else
+      write(iunit,iostat=ios,iomsg=iomsg) f(:,:,:,k)
+#endif
+      if (ios /= 0) then
+         print '(a,i0)', '   Distribution plane k=',k
+         call ioserror(ios,ir,'writing distribution functions',fname,iomsg,iunit)
+      endif
+   enddo
 
-   write(iunit,iostat=ios,iomsg=iomsg) f
-
-   if (ios /= 0) &
-      call ioserror(ios,ir,'writing distribution functions', &
-                    fname,iomsg,iunit)
-
+#ifdef _CUDA
+   deallocate(f_h)
 #endif
 
    close(iunit,iostat=ios,iomsg=iomsg)

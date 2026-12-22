@@ -36,6 +36,7 @@ F90SOURCE = \
 	m_city.F90 \
 	m_city2.F90 \
 	m_city3.F90 \
+	m_city_stl.F90 \
 	m_compute_f.F90 \
 	m_compute_f_kernel.F90 \
 	m_compute_fneq.F90 \

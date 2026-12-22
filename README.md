@@ -27,14 +27,14 @@ The model also allows including buoyancy forcing by advecting potential temperat
 
 The forcing function for the inflow turbulence, the turbines, and the buoyancy forcing is the one of Kupershtokh (2009).
 
-# A Dudgeon windfarm simulation
+## A Dudgeon windfarm simulation
 The Dudgeon windfarm with 67 6 MW turbines of 154 meters rotor diameter simulated at 5 m resolution and using 500
 million grid cells.
 <p align="center">
 <img src="plots/windfarm2.png" width="1200">
 </p>
 
-# A Paris simulation
+## A Paris simulation
 An urban city simulation of Paris at 4 meters resolution using 50 million grid cells.
 <p align="center">
 <img src="plots/paris.png" width="1200">
@@ -73,16 +73,8 @@ Commercial users must obtain a commercial license before using the software in a
 
 ## A note on the forcing function
 
-Previously, for the turbine forcing, it was also possible to run with the forcing formulations of Guo et al (2002). However, when using regularization, we
-project the non-equilibrium distribution onto the third-order Hermite polynomials. The significant difference between the Guo scheme's equilibrium
-distribution computed on the forcing-updated velocities leads to a poor representation using Hermite polynomials, and we partly lose the effect of the
-forcing.  Thus, in the Guo scheme with regularization, it is necessary to compute the regularization first on R(fneq)=R(f-feq(u)) and then recover
-f=feq(u)+R(fneq) before computing the updated forcing velocities u+du and the forcing distribution df. Next we must compute feq(u+du) and fneq(u+du)=
-f-feq(u+du), which goes into the collision and vreman calls. Thus, the cost of Guo is therefore much higher as it requires two calls to fequil and an extra
-computation of f=feq +R(fneq) and extra computation of fneq= f-feq(u+du). It is possible to reduce the computational cost by updating only at the turbine
-locations, but for now, it is not worth the effort.
-
-
+See [README_forcing_regularizaion.md](README_forcing_regularizaion.md)
+for a discussion of the Guo et al. (2002) forcing formulation.
 
 ---
 
